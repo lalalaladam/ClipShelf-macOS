@@ -426,6 +426,10 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 return nil
             }
             if editing?.hasMarkedText()==true {return e}
+            if e.keyCode==kVK_Delete && e.modifierFlags.intersection([.command,.option,.control,.shift]) == [.option,.command] {
+                if !e.isARepeat {s.deleteSelection()}
+                return nil
+            }
             if e.keyCode==kVK_ANSI_P && e.modifierFlags.intersection([.command,.option,.control,.shift]) == [.option,.command] {
                 if !e.isARepeat {s.copySelectionPaths()}
                 return nil
@@ -528,7 +532,16 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     let decode=OperationQueue()
     @objc func refresh(){applyFilter()}
     func controlTextDidChange(_ obj:Notification){applyFilter()}
-    func applyFilter(){
+    func deleteSelection(){
+        let items=selected
+        guard !replacingPage,!items.isEmpty,let index=table.selectedRowIndexes.first else{return}
+        do {
+            try Recorder.queue.sync {try History.deleteRecords(items)}
+            if window.looking {window.closeLook()}
+            applyFilter(selecting:index)
+        } catch {status.stringValue=error.localizedDescription}
+    }
+    func applyFilter(selecting index:Int=0){
         advanceAfterExpansion=false
         replacingPage=true
         expandButton.isHidden=true
@@ -536,14 +549,14 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         table.deselectAll(nil)
         rows=[];table.reloadData();update()
         moreRows=true;loading=false
-        fetch()
+        fetch(selecting:index)
     }
-    func fetch(){
+    func fetch(selecting index:Int=0){
         guard moreRows && !loading else{return}
         loading=true
         let v=revision,q=search.stringValue,anchor=rows.last
         let compact=q.isEmpty && !showingAll
-        let limit=compact ? recentLimit : 50
+        let limit=compact ? recentLimit : max(50,index+1)
         Recorder.queue.async {
             let total=q.isEmpty && anchor==nil ? try? History.count() : nil
             let page=try? History.page(q,before:anchor,limit:limit)
@@ -561,7 +574,11 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 self.rows.append(contentsOf:page)
                 if anchor==nil {
                     self.table.reloadData()
-                    if !page.isEmpty {self.table.scrollRowToVisible(0);self.table.selectRowIndexes([0],byExtendingSelection:false)}
+                    if !page.isEmpty {
+                        let target=min(index,page.count-1)
+                        self.table.selectRowIndexes([target],byExtendingSelection:false)
+                        self.table.scrollRowToVisible(target)
+                    }
                 } else {
                     let selection=self.table.selectedRowIndexes
                     let next=self.recentLimit
@@ -1217,6 +1234,28 @@ if test {
         shelf.dismiss()
         RunLoop.current.run(until:Date(timeIntervalSinceNow:0.1))
     }
+    let key=try History.put(0,"unique deletion test","test")
+    shelf.search.stringValue="unique deletion test"
+    shelf.refresh()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
+    precondition(shelf.selected.first?.hash==key)
+    shelf.deleteSelection()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
+    precondition(shelf.rows.isEmpty && shelf.selected.isEmpty)
+    try History.put(0,"unique deletion test","test")
+    let restored=try History.page("unique deletion test")
+    precondition(restored.count==1)
+    try History.put(0,"unique deletion test second","test")
+    try History.put(0,"unique deletion test third","test")
+    shelf.refresh()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
+    shelf.table.selectRowIndexes([0,2],byExtendingSelection:false)
+    precondition(shelf.selected.count==2)
+    let survivor=shelf.rows[1].hash
+    shelf.deleteSelection()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
+    precondition(shelf.rows.count==1 && shelf.selected.first?.hash==survivor)
+    print("single deletion, recopy and noncontiguous deletion OK")
     print("first page ready on reveal and pending toggle cancellation OK")
     print("stable count across 3 reopen cycles, real empty search OK")
     print("default, multi and search focus selection OK")

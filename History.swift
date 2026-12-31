@@ -26,6 +26,9 @@ enum History {
         try execute("PRAGMA secure_delete=ON")
         try execute("CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,kind INTEGER,title TEXT,app TEXT,key TEXT UNIQUE,paths TEXT,ts REAL)")
         try execute("CREATE INDEX IF NOT EXISTS byTime ON clips(ts DESC,id DESC)")
+        var hasRemoved=false
+        try execute("PRAGMA table_info(clips)") { if str($0,1)=="removed" {hasRemoved=true} }
+        if !hasRemoved {try execute("ALTER TABLE clips ADD COLUMN removed INTEGER NOT NULL DEFAULT 0")}
         try prune()
         try migrateBookmarks()
         try syncImages(source:"ClipShelf")
@@ -49,7 +52,7 @@ enum History {
             }
             key=reuse ?? (matches.contains(key) ? UUID().uuidString:key)
         }
-        try execute("INSERT INTO clips(kind,title,app,key,paths,ts) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET ts=excluded.ts,app=excluded.app,title=excluded.title",[String(kind),title,source,key,json,String(time)])
+        try execute("INSERT INTO clips(kind,title,app,key,paths,ts) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET removed=0,ts=excluded.ts,app=excluded.app,title=excluded.title",[String(kind),title,source,key,json,String(time)])
         if kind==2 || kind==3 {_ = try tracked(key)}
         return key
     }
@@ -92,14 +95,34 @@ enum History {
         for k in known.keys {try execute("DELETE FROM clips WHERE key=?",[k])}
         try removeBroken()
     }
+    static func deleteRecords(_ entries:[Entry]) throws {
+        // Keep image keys for disk sync, and members still needed by saved groups.
+        try execute("SAVEPOINT deleteRecord")
+        do {
+            for entry in entries {
+                try execute("UPDATE clips SET removed=1 WHERE id=? AND key=?",[String(entry.id),entry.hash])
+            }
+            try execute("""
+                DELETE FROM clips WHERE removed=1 AND kind<>1 AND NOT EXISTS (
+                    SELECT 1 FROM clips g, json_each(g.paths) j
+                    WHERE g.kind IN (4,5) AND g.removed=0 AND j.value=clips.key
+                )
+                """)
+            try execute("RELEASE deleteRecord")
+        } catch {
+            try? execute("ROLLBACK TO deleteRecord")
+            try? execute("RELEASE deleteRecord")
+            throw error
+        }
+    }
     static func count() throws -> Int {
         var total=0
-        try execute("SELECT count(*) FROM clips") { total=Int(sqlite3_column_int64($0,0)) }
+        try execute("SELECT count(*) FROM clips WHERE removed=0") { total=Int(sqlite3_column_int64($0,0)) }
         return total
     }
     static func page(_ query:String,before:Entry?=nil,limit:Int=50)throws->[Entry]{
         var args=[String]()
-        var sql="SELECT id,kind,title,app,key,paths,ts FROM clips WHERE 1"
+        var sql="SELECT id,kind,title,app,key,paths,ts FROM clips WHERE removed=0"
         if !query.isEmpty {sql+=" AND (instr(lower(title),lower(?))>0 OR instr(lower(app),lower(?))>0 OR (kind IN (4,5) AND EXISTS(SELECT 1 FROM json_each(clips.paths) j JOIN clips m ON m.key=j.value WHERE instr(lower(m.title),lower(?))>0)))";args += [query,query,query]}
         if let e=before {sql+=" AND (ts,id)<(CAST(? AS REAL),CAST(? AS INTEGER))";args += [String(e.time),String(e.id)]}
         var result=[Entry]()

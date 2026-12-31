@@ -45,6 +45,7 @@ Copy a paragraph, a picture and a file in Finder. Press **⌥⌘C** and type a w
 | Paste the selection / one item | Return / double-click |
 | Copy without pasting | ⌘C |
 | Copy file and image paths, skipping text | ⌥⌘P |
+| Delete selected history entries, keeping original files | ⌥⌘⌫ |
 | Quick Look | Space |
 | Hide and keep recording | Esc or ⌘Q |
 

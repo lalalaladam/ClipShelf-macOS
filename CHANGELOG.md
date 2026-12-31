@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 · Build 47
+
+- 在面板中按 ⌥⌘⌫ 直接删除选中的一条或多条记录。按键连发不会触发删除。原文件、组合引用的内容和按原周期清理的图片缓存会保留。
+- Press ⌥⌘⌫ to delete one or more selected entries. Key repeats are ignored. Original files, shared group members and cached images under normal retention are preserved.
+
 ## 1.0.6 · Build 46
 
 - 文字和图文预览的箭头与滑块位于正文右侧的独立区域。点击箭头可上下翻屏，滑块在滚动时显示，停止后淡出。内容全部可见时，两者都隐藏。
