@@ -3,13 +3,17 @@
 <p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
 <p align="center"><a href="README.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
 
-**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download the latest release](https://github.com/lalalaladam/ClipShelf-macOS/releases/latest)
+**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.1 · Build 40](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.1)
 
 The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
 
+Build 40 removes the history context menu to prevent a crash when highlighting a row. Right-click and Control-click no longer open a menu. Esc and ⌘Q hide the panel and keep recording.
+
 ## Installation and Accessibility
 
-Download **Build-39.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
+**Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.
+
+Download **Build-40.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
 
 **macOS 27.3 and later** — Open **System Settings → Privacy & Security**.
 
