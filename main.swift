@@ -399,8 +399,8 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         detail.frame=NSMakeRect(0,0,426,416);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
         detail.textContainerInset=NSMakeSize(11,11);detail.autoresizingMask = .width
         window.contentView?.addSubview(documents)
-        pane.setupIndicator()
         pane.documentView=detail
+        pane.setupIndicator()
         pane.drawsBackground=false
         detail.drawsBackground=false
         sizes.maxConcurrentOperationCount=1
@@ -993,6 +993,14 @@ if test {
         checkPreviewWidth()
         shelf.detail.layoutManager?.ensureLayout(for:shelf.detail.textContainer!)
         settle()
+        func checkEdges(_ top:Bool,_ bottom:Bool){
+            precondition(scrollPreview.fadesTop==top && scrollPreview.fadesBottom==bottom)
+            let clip=scrollPreview.contentView.layer!
+            if top || bottom {
+                precondition(clip.mask?.frame==clip.bounds)
+            } else {precondition(clip.mask==nil)}
+        }
+        checkEdges(false,true)
         let width=shelf.detail.frame.width
         precondition(shelf.detail.frame.height>scrollPreview.contentSize.height)
         func wheel(){
@@ -1003,16 +1011,23 @@ if test {
         wheel()
         checkPreviewWidth()
         precondition(scrollPreview.contentView.bounds.minY>0 && shelf.detail.frame.width==width)
+        checkEdges(true,true)
         precondition(scrollPreview.indicatorVisible)
         RunLoop.current.run(until:Date(timeIntervalSinceNow:1.1))
         checkPreviewWidth()
         precondition(!scrollPreview.indicatorVisible)
+        checkEdges(true,true)
+        shelf.detail.scrollToEndOfDocument(nil)
+        settle()
+        checkEdges(true,false)
         print("Preview overlay appeared during scroll and faded OK")
         shelf.rows=[text[0]];shelf.table.reloadData()
         shelf.table.selectRowIndexes([0],byExtendingSelection:false);shelf.update()
         settle();wheel()
         checkPreviewWidth()
         precondition(!scrollPreview.indicatorVisible && scrollPreview.contentView.bounds.minY==0 && shelf.detail.frame.width==width)
+        checkEdges(false,false)
+        print("Edge fades top, middle, end, short OK")
         print("Short and long preview scrolling, stable width OK",width)
         print("14 pt text and mixed preview OK")
         shelf.detail.string="Download Apps example"

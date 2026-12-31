@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 · Build 44
+
+- 文字和图文预览会在还有内容的方向显示渐隐提示。滑到中间时上下两端都渐隐，内容已全部显示时边缘清晰。右侧滚动指示条仍会在停止滚动后自动隐藏。
+- Text and mixed previews fade at the edges where more content is available. Both edges fade in the middle, and neither fades when everything fits. The scroll indicator still disappears after scrolling stops.
+
 ## 1.0.3 · Build 43
 
 - 文字和图文预览只在滚动时显示右侧指示条，停止后自动淡出。短文本不显示指示条，预览宽度保持不变。

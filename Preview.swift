@@ -6,6 +6,34 @@ import Carbon
 // Keep this preview indicator independent of the system scrollbar preference.
 final class PreviewScrollView: NSScrollView {
     private let thumb = CALayer()
+    private let edgeMask = CAGradientLayer()
+    private(set) var fadesTop = false
+    private(set) var fadesBottom = false
+
+    // Mask only the clip view. The floating thumb and metadata stay fully opaque.
+    @objc func updateEdges() {
+        guard let clip = contentView.layer else { return }
+        let visible = contentView.bounds
+        let height = documentView?.frame.height ?? 0
+        fadesTop = visible.minY > 0.5 && height > visible.height
+        fadesBottom = height - visible.maxY > 0.5 && height > visible.height
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard visible.height > 0, fadesTop || fadesBottom else {
+            clip.mask = nil
+            return
+        }
+        let fraction = min(0.5,18 / visible.height)
+        let solid = NSColor.black.cgColor
+        let faint = NSColor.black.withAlphaComponent(0.12).cgColor
+        edgeMask.frame = clip.bounds
+        edgeMask.startPoint = CGPoint(x:0.5,y:1)
+        edgeMask.endPoint = CGPoint(x:0.5,y:0)
+        edgeMask.locations = [0, NSNumber(value:Double(fraction)), NSNumber(value:Double(1-fraction)), 1]
+        edgeMask.colors = [fadesTop ? faint : solid, solid, solid, fadesBottom ? faint : solid]
+        if clip.mask !== edgeMask { clip.mask = edgeMask }
+    }
     private var lastOffset: CGFloat = 0
     private var hideTimer: Timer?
     var indicatorVisible: Bool { thumb.superlayer != nil && (thumb.opacity > 0 || thumb.animation(forKey:"fade") != nil) }
@@ -16,6 +44,10 @@ final class PreviewScrollView: NSScrollView {
         thumb.cornerRadius = 2.5
         thumb.opacity = 0
         layer?.addSublayer(thumb)
+        contentView.wantsLayer = true
+        documentView?.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector:#selector(updateEdges),
+            name:NSView.frameDidChangeNotification, object:documentView)
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector:#selector(offsetChanged),
             name:NSView.boundsDidChangeNotification, object:contentView)
@@ -33,6 +65,7 @@ final class PreviewScrollView: NSScrollView {
     }
 
     @objc private func offsetChanged() {
+        updateEdges()
         let viewport = contentView.bounds.height
         let height = documentView?.frame.height ?? 0
         guard viewport > 8, height > viewport else { resetIndicator(); return }
