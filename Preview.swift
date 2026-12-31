@@ -18,16 +18,20 @@ final class PreviewScrollView: NSScrollView {
                                 .init(pointSize:13,weight:.bold))
         button.imagePosition = .imageOnly
         button.isBordered = false
-        button.contentTintColor = .white
-        button.wantsLayer = true
-        button.layer?.cornerRadius = 12
-        button.layer?.backgroundColor = NSColor(white:0.12,alpha:0.78).cgColor
-        button.layer?.borderColor = NSColor(white:1,alpha:0.5).cgColor
-        button.layer?.borderWidth = 1
+        button.contentTintColor = .secondaryLabelColor
         button.target = self
         button.action = #selector(pagePreview(_:))
         button.isHidden = true
         addSubview(button, positioned:.above, relativeTo:contentView)
+    }
+
+    private let railWidth: CGFloat = 25
+    private let trackInset: CGFloat = 34
+    var indicatorFrame: NSRect { thumb.frame }
+
+    override func tile() {
+        super.tile()
+        contentView.setFrameSize(NSSize(width:max(0,bounds.width-railWidth),height:bounds.height))
     }
 
     override func layout() {
@@ -38,7 +42,7 @@ final class PreviewScrollView: NSScrollView {
     @objc private func updateEdges() {
         let visible = contentView.bounds
         let height = documentView?.frame.height ?? 0
-        let x = bounds.midX - 12
+        let x = bounds.maxX - 24
         let near:CGFloat = 5
         let far = bounds.height - 29
         upArrow.frame = NSRect(x:x,y:isFlipped ? near : far,width:24,height:24)
@@ -50,7 +54,7 @@ final class PreviewScrollView: NSScrollView {
     @objc private func pagePreview(_ sender:NSButton) {
         guard let document=documentView else{return}
         let visible=contentView.bounds
-        // Overlap both arrow areas so a line behind a button remains readable.
+        // Keep a few lines of context between pages.
         let step=max(1,visible.height-64)
         let y=visible.minY + (sender === upArrow ? -step : step)
         contentView.scroll(to:NSPoint(x:visible.minX,y:max(0,min(y,document.frame.height-visible.height))))
@@ -92,18 +96,18 @@ final class PreviewScrollView: NSScrollView {
         updateEdges()
         let viewport = contentView.bounds.height
         let height = documentView?.frame.height ?? 0
-        guard viewport > 8, height > viewport else { resetIndicator(); return }
+        guard viewport > 2*trackInset, height > viewport else { resetIndicator(); return }
         let offset = min(max(0,contentView.bounds.minY),height-viewport)
         guard offset != lastOffset else { return }
         lastOffset = offset
-        let track = viewport-8
+        let track = viewport-2*trackInset
         let length = min(track,max(24,track*viewport/height))
-        let top = 4+(track-length)*offset/(height-viewport)
+        let top = trackInset+(track-length)*offset/(height-viewport)
         let y = isFlipped ? top : viewport-top-length
         thumb.removeAnimation(forKey:"fade")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        thumb.frame = NSRect(x:bounds.width-8,y:y,width:5,height:length)
+        thumb.frame = NSRect(x:bounds.width-14.5,y:y,width:5,height:length)
         thumb.zPosition = 1
         effectiveAppearance.performAsCurrentDrawingAppearance {
             thumb.backgroundColor = NSColor.labelColor.withAlphaComponent(0.42).cgColor

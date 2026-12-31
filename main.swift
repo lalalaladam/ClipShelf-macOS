@@ -394,9 +394,9 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         preview.imageScaling = .scaleProportionallyUpOrDown
         preview.wantsLayer=true
         add(preview,395,49,430,416)
-        add(pane,395,49,430,416)
+        add(pane,395,49,440,416)
         add(choose,535,240,150,34);choose.isHidden=true
-        detail.frame=NSMakeRect(0,0,426,416);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
+        detail.frame=NSMakeRect(0,0,415,416);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
         detail.textContainerInset=NSMakeSize(11,11);detail.autoresizingMask = .width
         window.contentView?.addSubview(documents)
         pane.documentView=detail
@@ -988,7 +988,9 @@ if test {
         func checkPreviewWidth(){
             scrollPreview.layoutSubtreeIfNeeded()
             precondition(!scrollPreview.hasVerticalScroller)
-            precondition(scrollPreview.contentSize.width == scrollPreview.bounds.width)
+            precondition(scrollPreview.contentSize.width == 415)
+            precondition(scrollPreview.contentView.frame.maxX < scrollPreview.upArrow.frame.minX)
+            precondition(scrollPreview.contentView.frame.maxX < scrollPreview.downArrow.frame.minX)
         }
         checkPreviewWidth()
         shelf.detail.layoutManager?.ensureLayout(for:shelf.detail.textContainer!)
@@ -1017,6 +1019,12 @@ if test {
         precondition(scrollPreview.contentView.bounds.minY>0 && shelf.detail.frame.width==width)
         checkEdges(true,true)
         precondition(scrollPreview.indicatorVisible)
+        let thumb=scrollPreview.indicatorFrame
+        precondition(thumb.minX>scrollPreview.contentView.frame.maxX && scrollPreview.bounds.contains(thumb))
+        for arrow in [scrollPreview.upArrow,scrollPreview.downArrow] {
+            precondition(!thumb.intersects(arrow.frame) && thumb.midX==arrow.frame.midX)
+        }
+        print("Separate arrow and thumb rail OK")
         RunLoop.current.run(until:Date(timeIntervalSinceNow:1.1))
         checkPreviewWidth()
         precondition(!scrollPreview.indicatorVisible)

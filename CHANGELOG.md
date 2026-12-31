@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 · Build 46
+
+- 文字和图文预览的箭头与滑块位于正文右侧的独立区域。点击箭头可上下翻屏，滑块在滚动时显示，停止后淡出。内容全部可见时，两者都隐藏。
+- Arrows and the scroll indicator sit beside the preview, clear of text and images. Click an arrow to move one page. The indicator fades after scrolling stops. Both controls disappear when everything fits.
+
 ## 1.0.5 · Build 45
 
 - 文字和图文预览中，悬浮箭头指向还有内容的方向。点击箭头即可上下翻屏。内容显示完整时，箭头自动隐藏。

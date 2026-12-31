@@ -3,11 +3,11 @@
 <p align="center">在 Mac 上搜索剪贴板历史，预览内容，一次粘贴多条记录。</p>
 <p align="center"><a href="README.en.md">English</a> · <a href="PRIVACY.md">隐私说明</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="LICENSE">MIT 许可</a></p>
 
-**Apple Silicon (ARM64)** · [下载 v1.0.5 · Build 45](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.5)
+**Apple Silicon (ARM64)** · [下载 v1.0.6 · Build 46](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.6)
 
 发布包使用临时签名，未经 Apple 公证，macOS 可能会阻止打开。也可以按下方步骤从源码构建。
 
-文字和图文预览中，悬浮箭头指向还有内容的方向。点击箭头即可上下翻屏。内容显示完整时，箭头自动隐藏。
+文字和图文预览的箭头与滑块位于正文右侧的独立区域。点击箭头可上下翻屏，滑块在滚动时显示，停止后淡出。内容全部可见时，两者都隐藏。
 
 面板默认显示最近 15 条。在第 15 条继续按 ↓ 或按住 ↓，列表会自动展开并选中第 16 条。按 ↑ 返回时列表保持展开。也可以点击「展开全部」或「收起」。选中内容不变时，预览会保留在原处。搜索始终覆盖全部历史。
 
@@ -15,7 +15,7 @@
 
 **从旧版升级**：先在「活动监视器」中退出 ClipShelf，或在终端运行 `killall ClipShelf`，再替换应用。已有历史记录会保留。
 
-下载 **Build-45.zip**，解压后将 **ClipShelf.app** 拖到「应用程序」并打开。启动后即开始记录剪贴板。
+下载 **Build-46.zip**，解压后将 **ClipShelf.app** 拖到「应用程序」并打开。启动后即开始记录剪贴板。
 
 **macOS 27.3 及更新版本**：打开 **系统设置 → 隐私与安全**，按需检查以下两项。
 
