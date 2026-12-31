@@ -1,0 +1,17 @@
+/build/
+/legacy/
+.DS_Store
+*.app/
+*.sqlite*
+*.alfdb*
+*.log
+*.xcuserstate
+xcuserdata/
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+AGENTS.md

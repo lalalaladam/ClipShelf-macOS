@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>ClipShelf</string>
+	<key>CFBundleIconFile</key>
+	<string>ClipShelf.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.lalalaladam.clipshelf.macos</string>
+	<key>CFBundleName</key>
+	<string>ClipShelf</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.lalalaladam.clipshelf.macos</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>clipshelf-local</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>39</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>
