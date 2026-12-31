@@ -9,17 +9,23 @@ The release uses an ad hoc signature and is not notarized by Apple. macOS may bl
 
 ## Installation and Accessibility
 
-**Automatic paste with Return or a double-click requires Accessibility access.** ClipShelf uses it to send ⌘V to the destination app.
+Download **Build-39.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
 
-1. Download **Build-39.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
-2. Enable **ClipShelf** in the list below. If missing, click **+** and choose **ClipShelf.app** from Applications or drag it into the list.
+**macOS 27.3 and later** — Open **System Settings → Privacy & Security**.
 
-   - **macOS 13 and later**: System Settings → Privacy & Security → Accessibility
-   - **macOS 12**: System Preferences → Security & Privacy → Privacy → Accessibility
+- **System & App Protection Override** — For automatic paste, add or select **ClipShelf**. If prompted, choose the apps you paste into. If paste fails in one app, click ⓘ next to ClipShelf and check that app’s access.
+- **Full Disk Access** — If a protected file cannot be previewed or copied, check **Files & Folders** first. If offered, choose only the folders you need. Text history and automatic paste do not require full disk access.
 
-   These paths describe system settings, not compatibility with older releases.
+If ClipShelf is missing, click **+** and select **ClipShelf.app** in Applications. Avoid bypassing system protections for routine use. [Apple’s permission guide](https://support.apple.com/en-us/149699)
 
-3. Copy some text, click a text field in another app, press **⌥⌘C**, select the clip and press Return.
+**Earlier systems or the traditional Accessibility prompt** — Enable ClipShelf here for automatic paste.
+
+- macOS 13 through 27 where available: System Settings → Privacy & Security → Accessibility
+- macOS 12: System Preferences → Security & Privacy → Privacy → Accessibility
+
+These paths do not imply compatibility with older releases.
+
+**Test automatic paste** by copying text, clicking a text field in the destination app, pressing **⌥⌘C**, selecting the clip and pressing Return.
 
 Without permission, press **⌘C** on the selected clip, then **⌘V** in the destination app.
 
