@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8 · Build 48
+
+- 预览区右下角的来源和时间固定在最下行，图片数量和 PNG 大小显示在上方。
+- The source and time now sit on the bottom line, with image count and PNG size above.
+
 ## 1.0.7 · Build 47
 
 - 在面板中按 ⌥⌘⌫ 直接删除选中的一条或多条记录。按键连发不会触发删除。原文件、组合引用的内容和按原周期清理的图片缓存会保留。

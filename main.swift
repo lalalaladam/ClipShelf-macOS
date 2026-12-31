@@ -404,9 +404,9 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         pane.drawsBackground=false
         detail.drawsBackground=false
         sizes.maxConcurrentOperationCount=1
-        add(metadata,403,25,414,18);metadata.alignment = .right
+        add(metadata,403,6,414,18);metadata.alignment = .right
         for v in [summary,status,metadata]{v.textColor = .secondaryLabelColor;v.font = .systemFont(ofSize:12);v.lineBreakMode = .byTruncatingTail}
-        add(summary,403,6,414,18);summary.alignment = .right
+        add(summary,403,25,414,18);summary.alignment = .right
         add(status,10,38,362,24)
         status.drawsBackground=true;status.backgroundColor = .windowBackgroundColor
         status.alignment = .center;status.isHidden=true
