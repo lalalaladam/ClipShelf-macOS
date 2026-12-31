@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 · Build 41
+
+- 每次打开面板，先显示最近 15 条记录。点击底部的「展开全部」即可连续滚动浏览历史，再点「收起」回到最近 15 条。直接输入关键词就能搜索全部历史。
+- 保留来源应用图标和右侧来源信息，移除鼠标悬停时的软件名称提示。
+
+- The panel opens with your 15 most recent clips. Click 展开全部 to scroll through the full history, then 收起 to return to the latest 15. Search always covers the full history.
+- Source icons and preview details remain visible without hover tooltips.
+
 ## 1.0.0 · Build 40
 
 - Removed the history context menu to prevent a crash when drawing its highlighted row.

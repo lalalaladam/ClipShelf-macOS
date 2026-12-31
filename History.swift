@@ -92,13 +92,18 @@ enum History {
         for k in known.keys {try execute("DELETE FROM clips WHERE key=?",[k])}
         try removeBroken()
     }
-    static func page(_ query:String,before:Entry?=nil)throws->[Entry]{
+    static func count() throws -> Int {
+        var total=0
+        try execute("SELECT count(*) FROM clips") { total=Int(sqlite3_column_int64($0,0)) }
+        return total
+    }
+    static func page(_ query:String,before:Entry?=nil,limit:Int=50)throws->[Entry]{
         var args=[String]()
         var sql="SELECT id,kind,title,app,key,paths,ts FROM clips WHERE 1"
         if !query.isEmpty {sql+=" AND (instr(lower(title),lower(?))>0 OR instr(lower(app),lower(?))>0 OR (kind IN (4,5) AND EXISTS(SELECT 1 FROM json_each(clips.paths) j JOIN clips m ON m.key=j.value WHERE instr(lower(m.title),lower(?))>0)))";args += [query,query,query]}
         if let e=before {sql+=" AND (ts,id)<(CAST(? AS REAL),CAST(? AS INTEGER))";args += [String(e.time),String(e.id)]}
         var result=[Entry]()
-        try execute(sql+" ORDER BY ts DESC,id DESC LIMIT 50",args){s in
+        try execute(sql+" ORDER BY ts DESC,id DESC LIMIT \(limit)",args){s in
             result.append(decode(s))
         }
         for i in result.indices where [4,5].contains(result[i].kind) {

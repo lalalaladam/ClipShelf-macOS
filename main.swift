@@ -329,6 +329,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         if !test {Recorder.poll()}
         let front=NSWorkspace.shared.frontmostApplication
         target=front?.processIdentifier==getpid() ? nil:front
+        showingAll=false
         search.stringValue=""
         window.closeLook()
         let screen=NSScreen.screens.first{$0.frame.contains(NSEvent.mouseLocation)} ?? NSScreen.main
@@ -377,9 +378,15 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         table.target=self;table.doubleAction=#selector(doubleClick)
         let line=NSBox();line.boxType = .separator;add(line,0,470,840,1)
         let scroll=NSScrollView();scroll.drawsBackground=false
-        add(scroll,4,7,377,458)
+        add(scroll,4,37,377,428)
+        expandButton.target=self
+        expandButton.action=#selector(toggleHistory)
+        expandButton.bezelStyle = .rounded
+        expandButton.font = .systemFont(ofSize:13,weight:.medium)
+        expandButton.isHidden=true
+        add(expandButton,8,5,368,29)
         let col=NSTableColumn(identifier:NSUserInterfaceItemIdentifier("entry"))
-        table.frame=NSMakeRect(0,0,377,458);col.width=377;table.addTableColumn(col);table.headerView=nil;table.rowHeight=28;table.intercellSpacing = .zero
+        table.frame=NSMakeRect(0,0,377,428);col.width=377;table.addTableColumn(col);table.headerView=nil;table.rowHeight=28;table.intercellSpacing = .zero
         table.style = .plain;table.backgroundColor = .clear
         table.allowsMultipleSelection=true;table.delegate=self;table.dataSource=self
         scroll.documentView=table;scroll.hasVerticalScroller=true;scroll.autohidesScrollers=true
@@ -397,7 +404,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         add(metadata,403,25,414,18);metadata.alignment = .right
         for v in [summary,status,metadata]{v.textColor = .secondaryLabelColor;v.font = .systemFont(ofSize:12);v.lineBreakMode = .byTruncatingTail}
         add(summary,403,6,414,18);summary.alignment = .right
-        add(status,10,8,362,24)
+        add(status,10,38,362,24)
         status.drawsBackground=true;status.backgroundColor = .windowBackgroundColor
         status.alignment = .center;status.isHidden=true
         let menu=NSMenu()
@@ -454,6 +461,36 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         }
 
     }
+    let expandButton=NSButton(title:"展开全部",target:nil,action:nil)
+    let recentLimit=15
+    var showingAll=false
+    var totalRows=0
+    func updateExpansion() {
+        expandButton.isHidden = !search.stringValue.isEmpty || totalRows<=recentLimit
+        expandButton.title = showingAll ? "收起" : "展开全部（共 \(totalRows) 条）"
+    }
+    @objc func toggleHistory() {
+        guard search.stringValue.isEmpty, !replacingPage, totalRows>recentLimit else{return}
+        showingAll.toggle()
+        if showingAll {
+            moreRows=true
+            fetch()
+        } else {
+            // Invalidate any in-flight append before truncating the table.
+            revision+=1
+            loading=false
+            moreRows=false
+            let keep=table.selectedRowIndexes.filter{$0<recentLimit}
+            rows=Array(rows.prefix(recentLimit))
+            table.reloadData()
+            if !rows.isEmpty {
+                table.selectRowIndexes(keep.isEmpty ? [0] : IndexSet(keep),byExtendingSelection:false)
+                table.scrollRowToVisible(0)
+            }
+            update()
+        }
+        updateExpansion()
+    }
     var firstPageLabel=""
     var replacingPage=false
     var revision=0
@@ -464,6 +501,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     func controlTextDidChange(_ obj:Notification){applyFilter()}
     func applyFilter(){
         replacingPage=true
+        expandButton.isHidden=true
         revision+=1
         table.deselectAll(nil)
         rows=[];table.reloadData();update()
@@ -474,13 +512,20 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         guard moreRows && !loading else{return}
         loading=true
         let v=revision,q=search.stringValue,anchor=rows.last
+        let compact=q.isEmpty && !showingAll
+        let limit=compact ? recentLimit : 50
         Recorder.queue.async {
-            let page=try? History.page(q,before:anchor)
+            let total=q.isEmpty && anchor==nil ? try? History.count() : nil
+            let page=try? History.page(q,before:anchor,limit:limit)
             DispatchQueue.main.async{
                 guard self.revision==v else{return}
                 self.loading=false
                 guard let page=page else{self.replacingPage=false;self.status.stringValue="无法读取历史库";self.reveal();return}
-                self.moreRows=page.count==50
+                self.moreRows = !compact && page.count==limit
+                if anchor==nil {
+                    self.totalRows=total ?? 0
+                    self.updateExpansion()
+                }
                 self.rows.append(contentsOf:page)
                 if anchor==nil {
                     self.table.reloadData()
@@ -558,7 +603,6 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.frame=NSMakeRect(6,5,18,18)
         cell.addSubview(icon)
-        cell.toolTip=r.source
         var title=String(r.title.prefix(200))
         if r.kind==1 && r.paths.isEmpty {
             title=r.time>0 ? "图片  ·  "+Self.imageDate.string(from:Date(timeIntervalSinceReferenceDate:r.time)):"图片"
@@ -810,7 +854,7 @@ if test {
         print("icon left inset",iconX)
         precondition((8...14).contains(iconX))
         let pitch=shelf.table.rect(ofRow:1).minY-shelf.table.rect(ofRow:0).minY
-        precondition(pitch==28 && shelf.table.visibleRect.height>=16*pitch)
+        precondition(pitch==28 && shelf.table.visibleRect.height>=15*pitch)
         print("history row pitch",pitch,"visible height",shelf.table.visibleRect.height)
         shelf.watchOutsideClicks()
         let rect=shelf.table.rect(ofRow:1)
@@ -942,8 +986,35 @@ if test {
     precondition(expired.isEmpty && !fm.fileExists(atPath:pics[0].url.path))
     shelf.refresh()
     RunLoop.current.run(until:Date(timeIntervalSinceNow:0.3))
-    precondition(shelf.rows.count==50 && shelf.table.doubleAction != nil)
+    precondition(shelf.rows.count==15 && shelf.table.doubleAction != nil)
     let t=shelf.table
+    let expectedTotal=try Recorder.queue.sync {try History.count()}
+    precondition(!shelf.expandButton.isHidden && shelf.expandButton.title=="展开全部（共 \(expectedTotal) 条）")
+    precondition(!shelf.moreRows && t.view(atColumn:0,row:0,makeIfNecessary:true)?.toolTip==nil)
+    t.selectRowIndexes([1,3],byExtendingSelection:false)
+    shelf.expandButton.performClick(nil)
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.2))
+    precondition(shelf.rows.count>15 && t.selectedRowIndexes==[1,3] && shelf.expandButton.title=="收起")
+    let loaded=shelf.rows.count
+    t.scrollRowToVisible(loaded-1)
+    _=t.view(atColumn:0,row:loaded-1,makeIfNecessary:true)
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+    precondition(shelf.rows.count>loaded && Set(shelf.rows.map{$0.id}).count==shelf.rows.count)
+    shelf.toggleHistory()
+    precondition(t.numberOfRows==15 && t.selectedRowIndexes==[1,3])
+    shelf.toggleHistory()
+    shelf.toggleHistory()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.15))
+    precondition(t.numberOfRows==15 && !shelf.moreRows)
+    shelf.search.stringValue="sample 1000"
+    shelf.refresh()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.15))
+    precondition(shelf.rows.first?.title=="sample 1000" && shelf.expandButton.isHidden)
+    shelf.search.stringValue=""
+    shelf.refresh()
+    RunLoop.current.run(until:Date(timeIntervalSinceNow:0.15))
+    precondition(t.numberOfRows==15)
+    print("Recent limit, total, expand, collapse, stale fetch and full search OK")
     shelf.window.makeFirstResponder(shelf.search)
     precondition(t.selectedRow==0)
     func checkHighlight(_ n:Int){
@@ -988,6 +1059,7 @@ if test {
     precondition(shelf.status.stringValue==initial)
     RunLoop.current.run(until:Date(timeIntervalSinceNow:0.15))
     precondition(shelf.status.stringValue.contains("已载入 0 条"))
+    shelf.showingAll=true
     shelf.window.orderOut(nil)
     shelf.present()
     precondition(!shelf.window.isVisible && shelf.pendingReveal != nil)
@@ -1001,7 +1073,7 @@ if test {
         while !shelf.window.isVisible && Date()<deadline {
             RunLoop.current.run(until:Date(timeIntervalSinceNow:0.005))
         }
-        precondition(shelf.window.isVisible && shelf.table.numberOfRows==50 && shelf.table.selectedRow==0)
+        precondition(shelf.window.isVisible && shelf.table.numberOfRows==15 && shelf.table.selectedRow==0)
         precondition(shelf.status.stringValue==initial && shelf.table.rowView(atRow:0,makeIfNecessary:false) != nil)
         shelf.dismiss()
         RunLoop.current.run(until:Date(timeIntervalSinceNow:0.1))
