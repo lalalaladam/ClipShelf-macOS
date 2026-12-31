@@ -3,7 +3,7 @@
 <p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
 <p align="center"><a href="README.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
 
-**Apple Silicon (ARM64)** · [Download the latest release](https://github.com/lalalaladam/ClipShelf-macOS/releases/latest)
+**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download the latest release](https://github.com/lalalaladam/ClipShelf-macOS/releases/latest)
 
 The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
 
@@ -18,20 +18,16 @@ Download **Build-39.zip**, unzip it, move **ClipShelf.app** to Applications and 
 
 If ClipShelf is missing, click **+** and select **ClipShelf.app** in Applications. Avoid bypassing system protections for routine use. [Apple’s permission guide](https://support.apple.com/en-us/149699)
 
-**Earlier systems or the traditional Accessibility prompt** — Enable ClipShelf here for automatic paste.
+**Accessibility settings on earlier systems**
 
 - macOS 13 through 27 where available: System Settings → Privacy & Security → Accessibility
 - macOS 12: System Preferences → Security & Privacy → Privacy → Accessibility
-
-These paths do not imply compatibility with older releases.
 
 **Test automatic paste** by copying text, clicking a text field in the destination app, pressing **⌥⌘C**, selecting the clip and pressing Return.
 
 Without permission, press **⌘C** on the selected clip, then **⌘V** in the destination app.
 
 ![ClipShelf showing a sample itinerary beside the history list](docs/screenshots/history.png)
-
-*Sample data. The interface is currently in Simplified Chinese.*
 
 ## Try it
 
@@ -56,7 +52,7 @@ Use a Mac with a recent Xcode or Command Line Tools installation. The build targ
 bash build.sh
 ```
 
-Unzip the archive printed by the script under `build/Archives.noindex/`, move ClipShelf.app to Applications, then open it. The default ad hoc signature is for local builds. See [development notes](CONTRIBUTING.md) for signing and tests.
+Unzip the archive printed by the script under `build/Archives.noindex/`, move ClipShelf.app to Applications, then open it. See [development notes](CONTRIBUTING.md) for signing and tests.
 
 ## Privacy and quitting
 

@@ -32,20 +32,18 @@ Text and mixed previews can create private temporary files. ClipShelf removes th
 
 ## 权限设置 · Permissions
 
-**macOS 27.3 及更新版本（包括 27.4）**：打开 **系统设置 → 隐私与安全**，按需检查以下两项。
+**macOS 27.3 及更新版本**：打开 **系统设置 → 隐私与安全**，按需检查以下两项。
 
 - **系统与 App 保护覆盖**：要用回车或双击自动粘贴，请添加或选中 **ClipShelf**。若系统让你选择 App，选中接收粘贴的目标应用。如果只有某个应用无法粘贴，点 ClipShelf 旁的 ⓘ 检查该应用是否在允许列表中。
 - **完全磁盘访问权限**：如果无法预览或复制受保护位置的文件，先在「文件与文件夹」中检查 ClipShelf 的权限。若系统提供「选择文件夹」，只授权需要的位置。普通文本历史和自动粘贴无需开放整个磁盘。
 
 列表中没有 ClipShelf 时，点 **＋**，从「应用程序」选择 **ClipShelf.app**。无需为常规使用选择「绕过系统保护」。[Apple 权限说明](https://support.apple.com/zh-cn/guide/mac-help/mchl211c911f/27/mac/27)
 
-**旧版或仍显示传统授权界面的系统**：在以下位置开启 ClipShelf 的自动粘贴权限。
+**旧版授权路径**
 
 - macOS 27 的传统入口：系统设置 → 隐私与安全 → 无障碍
 - macOS 26、15、14、13：系统设置 → 隐私与安全性 → 辅助功能
 - macOS 12：系统偏好设置 → 安全性与隐私 → 隐私 → 辅助功能
-
-旧版路径仅供参考，不代表当前安装包支持所有旧系统。
 
 **macOS 27.3 and later** — Open **System Settings → Privacy & Security**.
 
@@ -54,12 +52,10 @@ Text and mixed previews can create private temporary files. ClipShelf removes th
 
 If ClipShelf is missing, click **+** and select **ClipShelf.app** in Applications. Avoid bypassing system protections for routine use. [Apple’s permission guide](https://support.apple.com/en-us/149699)
 
-**Earlier systems or the traditional Accessibility prompt** — Enable ClipShelf here for automatic paste.
+**Accessibility settings on earlier systems**
 
 - macOS 13 through 27 where available: System Settings → Privacy & Security → Accessibility
 - macOS 12: System Preferences → Security & Privacy → Privacy → Accessibility
-
-These paths do not imply compatibility with older releases.
 
 Automatic paste uses Accessibility to send keystrokes. For mixed content, ClipShelf can check the focused app or browser page URL to recognize ChatGPT and Codex and handle text and images separately. Pasted content goes to the destination app. Check the focused window before pasting.
 
