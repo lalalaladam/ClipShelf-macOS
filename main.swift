@@ -177,7 +177,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     let window=Popup(contentRect:NSMakeRect(0,0,840,508),styleMask:[.borderless],backing:.buffered,defer:false)
     let search=NSTextField()
     let documents=DocumentPane(frame:NSMakeRect(395,49,430,416))
-    let table=HistoryTable(), preview=NSImageView(), detail=NSTextView(), pane=NSScrollView()
+    let table=HistoryTable(), preview=NSImageView(), detail=NSTextView(), pane=PreviewScrollView()
     final class Notice:NSTextField {
         override var stringValue:String {
             didSet {isHidden=stringValue.isEmpty || stringValue.hasPrefix("已载入 ")}
@@ -399,7 +399,10 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         detail.frame=NSMakeRect(0,0,426,416);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
         detail.textContainerInset=NSMakeSize(11,11);detail.autoresizingMask = .width
         window.contentView?.addSubview(documents)
-        pane.documentView=detail;pane.hasVerticalScroller=true;pane.drawsBackground=false;detail.drawsBackground=false
+        pane.setupIndicator()
+        pane.documentView=detail
+        pane.drawsBackground=false
+        detail.drawsBackground=false
         sizes.maxConcurrentOperationCount=1
         add(metadata,403,25,414,18);metadata.alignment = .right
         for v in [summary,status,metadata]{v.textColor = .secondaryLabelColor;v.font = .systemFont(ofSize:12);v.lineBreakMode = .byTruncatingTail}
@@ -668,6 +671,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             metadata.stringValue=[row.source,date].filter{!$0.isEmpty}.joined(separator:"   ·   ")
         } else {metadata.stringValue=""}
         let entry=items.last,token=generation
+        pane.resetIndicator()
         preview.image=nil;preview.isHidden=true;pane.isHidden=false;choose.isHidden=true
         detail.setSelectedRange(NSRange(location:0,length:0))
         detail.textStorage?.setAttributedString(NSAttributedString(string:""))
@@ -980,6 +984,36 @@ if test {
         shelf.rows=[long];shelf.table.reloadData()
         shelf.table.selectRowIndexes([0],byExtendingSelection:false);shelf.update()
         precondition(shelf.detail.string==long.title && shelf.detail.font?.pointSize==14)
+        let scrollPreview=shelf.pane
+        func checkPreviewWidth(){
+            scrollPreview.layoutSubtreeIfNeeded()
+            precondition(!scrollPreview.hasVerticalScroller)
+            precondition(scrollPreview.contentSize.width == scrollPreview.bounds.width)
+        }
+        checkPreviewWidth()
+        shelf.detail.layoutManager?.ensureLayout(for:shelf.detail.textContainer!)
+        settle()
+        let width=shelf.detail.frame.width
+        precondition(shelf.detail.frame.height>scrollPreview.contentSize.height)
+        func wheel(){
+            let cg=CGEvent(scrollWheelEvent2Source:nil,units:.pixel,wheelCount:1,wheel1:-96,wheel2:0,wheel3:0)!
+            scrollPreview.scrollWheel(with:NSEvent(cgEvent:cg)!)
+            settle()
+        }
+        wheel()
+        checkPreviewWidth()
+        precondition(scrollPreview.contentView.bounds.minY>0 && shelf.detail.frame.width==width)
+        precondition(scrollPreview.indicatorVisible)
+        RunLoop.current.run(until:Date(timeIntervalSinceNow:1.1))
+        checkPreviewWidth()
+        precondition(!scrollPreview.indicatorVisible)
+        print("Preview overlay appeared during scroll and faded OK")
+        shelf.rows=[text[0]];shelf.table.reloadData()
+        shelf.table.selectRowIndexes([0],byExtendingSelection:false);shelf.update()
+        settle();wheel()
+        checkPreviewWidth()
+        precondition(!scrollPreview.indicatorVisible && scrollPreview.contentView.bounds.minY==0 && shelf.detail.frame.width==width)
+        print("Short and long preview scrolling, stable width OK",width)
         print("14 pt text and mixed preview OK")
         shelf.detail.string="Download Apps example"
         shelf.window.makeFirstResponder(shelf.detail)

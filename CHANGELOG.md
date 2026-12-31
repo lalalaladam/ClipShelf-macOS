@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 · Build 43
+
+- 文字和图文预览只在滚动时显示右侧指示条，停止后自动淡出。短文本不显示指示条，预览宽度保持不变。
+- Text and mixed previews show a scroll indicator as you scroll. It fades out when you stop and stays hidden when the content fits. The preview width stays fixed.
+
 ## 1.0.2 · Build 42
 
 - 面板默认显示最近 15 条。在第 15 条继续按 ↓ 或按住 ↓，列表会自动展开并选中第 16 条。按 ↑ 返回时列表保持展开。也可以点击「展开全部」或「收起」。选中内容不变时，预览会保留在原处。

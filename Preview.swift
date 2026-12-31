@@ -2,6 +2,73 @@ import AppKit
 import Quartz
 import Carbon
 
+// NSScrollView can switch to legacy scrollbars when the input device changes.
+// Keep this preview indicator independent of the system scrollbar preference.
+final class PreviewScrollView: NSScrollView {
+    private let thumb = CALayer()
+    private var lastOffset: CGFloat = 0
+    private var hideTimer: Timer?
+    var indicatorVisible: Bool { thumb.superlayer != nil && (thumb.opacity > 0 || thumb.animation(forKey:"fade") != nil) }
+
+    func setupIndicator() {
+        hasVerticalScroller = false
+        wantsLayer = true
+        thumb.cornerRadius = 2.5
+        thumb.opacity = 0
+        layer?.addSublayer(thumb)
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector:#selector(offsetChanged),
+            name:NSView.boundsDidChangeNotification, object:contentView)
+    }
+
+    func resetIndicator() {
+        hideTimer?.invalidate()
+        hideTimer = nil
+        thumb.removeAllAnimations()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        thumb.opacity = 0
+        CATransaction.commit()
+        lastOffset = 0
+    }
+
+    @objc private func offsetChanged() {
+        let viewport = contentView.bounds.height
+        let height = documentView?.frame.height ?? 0
+        guard viewport > 8, height > viewport else { resetIndicator(); return }
+        let offset = min(max(0,contentView.bounds.minY),height-viewport)
+        guard offset != lastOffset else { return }
+        lastOffset = offset
+        let track = viewport-8
+        let length = min(track,max(24,track*viewport/height))
+        let top = 4+(track-length)*offset/(height-viewport)
+        let y = isFlipped ? top : viewport-top-length
+        thumb.removeAnimation(forKey:"fade")
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        thumb.frame = NSRect(x:bounds.width-8,y:y,width:5,height:length)
+        thumb.zPosition = 1
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            thumb.backgroundColor = NSColor.labelColor.withAlphaComponent(0.42).cgColor
+        }
+        thumb.opacity = 1
+        CATransaction.commit()
+        hideTimer?.invalidate()
+        let timer = Timer(timeInterval:0.55,repeats:false) { [weak self] _ in
+            guard let self else { return }
+            let fade = CABasicAnimation(keyPath:"opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = 0.18
+            self.resetIndicator()
+            self.thumb.add(fade,forKey:"fade")
+            self.lastOffset = self.contentView.bounds.minY
+        }
+        hideTimer = timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+}
+
 enum PreviewScratch {
     private static let prefix = "ClipShelf-Preview-"
 

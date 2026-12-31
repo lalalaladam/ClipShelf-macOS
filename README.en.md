@@ -3,9 +3,11 @@
 <p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
 <p align="center"><a href="README.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
 
-**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.2 · Build 42](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.2)
+**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.3 · Build 43](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.3)
 
 The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
+
+Text and mixed previews show a scroll indicator as you scroll. It fades out when you stop and stays hidden when the content fits. The preview width stays fixed.
 
 The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand the list and move to clip 16. Moving back up keeps the list open. You can also click 展开全部 or 收起. The preview stays in place when the selection is unchanged. Search always covers the full history.
 
@@ -13,7 +15,7 @@ The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand
 
 **Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.
 
-Download **Build-42.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
+Download **Build-43.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
 
 **macOS 27.3 and later** — Open **System Settings → Privacy & Security**.
 
