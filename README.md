@@ -3,7 +3,7 @@
 <p align="center">在 Mac 上搜索剪贴板历史，预览内容，一次粘贴多条记录。</p>
 <p align="center"><a href="README.en.md">English</a> · <a href="PRIVACY.md">隐私说明</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="LICENSE">MIT 许可</a></p>
 
-**Apple Silicon (ARM64)** · [下载 v1.0.1 · Build 40](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.1)
+**Apple Silicon (ARM64)** · [下载 v1.0.0 · Build 40](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.0)
 
 发布包使用临时签名，未经 Apple 公证，macOS 可能会阻止打开。也可以按下方步骤从源码构建。
 

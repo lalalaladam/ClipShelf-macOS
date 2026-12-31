@@ -3,7 +3,7 @@
 <p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
 <p align="center"><a href="README.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
 
-**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.1 · Build 40](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.1)
+**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.0 · Build 40](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.0)
 
 The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
 
