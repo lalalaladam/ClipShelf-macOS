@@ -1,42 +1,53 @@
 <p align="center"><img src="Resources/icon.png" width="112" alt="ClipShelf"></p>
 <h1 align="center">ClipShelf</h1>
-<p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
-<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
+<p align="center">在 Mac 上搜索剪贴板历史，预览内容，一次粘贴多条记录。</p>
+<p align="center"><a href="README.en.md">English</a> · <a href="PRIVACY.md">隐私说明</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="LICENSE">MIT 许可</a></p>
 
-**Apple Silicon (ARM64)** · [Download the latest release](https://github.com/lalalaladam/ClipShelf-macOS/releases/latest)
+**Apple Silicon (ARM64)** · [下载最新版本](https://github.com/lalalaladam/ClipShelf-macOS/releases/latest)
 
-The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
+发布包使用临时签名，未经 Apple 公证，macOS 可能会阻止打开。也可以按下方步骤从源码构建。
 
-![ClipShelf showing a sample itinerary beside the history list](docs/screenshots/history.png)
+## 安装与授权
 
-*Sample data. The interface is currently in Simplified Chinese.*
+**按回车或双击记录自动粘贴，需要先给 ClipShelf 开启「辅助功能」权限。** ClipShelf 用它向目标应用发送 ⌘V。
 
-## Try it
+1. 下载 **Build-39.zip**，解压后将 **ClipShelf.app** 拖到「应用程序」，再从那里打开。启动后就会记录剪贴板内容。
+2. 打开 **系统设置 → 隐私与安全性 → 辅助功能**，打开 **ClipShelf** 旁的开关。如果列表中没有它，点 **＋**，从「应用程序」中添加 **ClipShelf.app**。
+3. 复制一段文字，在目标应用中点一下输入框，按 **⌥⌘C** 打开历史，选中记录后按回车。文字应插入刚才的输入框。
 
-Copy a paragraph, a picture and a file in Finder. Press **⌥⌘C** and type a word to find a clip. Click a row to preview it. Hold **⌘** to add individual rows or **⇧** to select a range.
+**不授权也能用。** 在历史面板中选中记录按 **⌘C**，切回目标应用按 **⌘V** 手动粘贴。
 
-| Action | Shortcut |
+![ClipShelf 左侧历史列表与右侧行程预览](docs/screenshots/history.png)
+
+*界面使用虚构的旅行计划演示，当前仅支持简体中文。*
+
+## 第一次使用
+
+试着复制一段文字、一张图片和 Finder 中的文件。按 **⌥⌘C** 打开面板，直接输入关键词搜索。点选一条记录即可预览，按住 **⌘** 多选，或按住 **⇧** 连选。
+
+| 操作 | 快捷键 |
 | --- | --- |
-| Show or hide the panel | ⌥⌘C |
-| Paste the selection / one item | Return / double-click |
-| Copy without pasting | ⌘C |
-| Copy file and image paths, skipping text | ⌥⌘P |
-| Quick Look | Space |
-| Hide and keep recording | Esc or ⌘Q |
+| 显示或隐藏面板 | ⌥⌘C |
+| 粘贴所选内容 / 单条内容 | 回车 / 双击 |
+| 仅复制 | ⌘C |
+| 复制文件和图片的绝对路径，跳过文字 | ⌥⌘P |
+| 快速查看 | 空格 |
+| 隐藏面板，继续记录 | Esc 或 ⌘Q |
 
-Preview PDFs with PDFKit and other supported files with Quick Look. ClipShelf uses bookmarks to follow files moved on the same volume. If a link breaks, locate the original in the preview pane. File previews depend on the original file. Paths to cached images can expire.
+PDF 使用 PDFKit 预览，其他支持的文件使用系统快速查看。文件在同一磁盘卷内移动或改名时，ClipShelf 会尝试通过书签找到它。链接失效时，可在预览区重新关联原文件。预览依赖原文件，缓存图片的路径会随清理失效。
 
-## Build and install
+## 从源码构建
 
-Use a Mac with a recent Xcode or Command Line Tools installation. The build targets the current Mac.
+在 Mac 上安装较新的 Xcode 或命令行工具，在项目目录运行以下命令。默认按本机架构构建。
 
 ```sh
 bash build.sh
 ```
 
-Unzip the archive printed by the script under `build/Archives.noindex/`, move ClipShelf.app to Applications, then open it. The default ad hoc signature is for local builds. See [development notes](CONTRIBUTING.md) for signing and tests.
+解压脚本在 `build/Archives.noindex/` 下生成的 ZIP，将 ClipShelf.app 拖入“应用程序”后打开。默认临时签名仅供本地构建，其他签名方式和测试步骤见[开发说明](CONTRIBUTING.md)。
 
-**Recording begins on launch.** Read [Privacy](PRIVACY.md) before copying sensitive material. To enable automatic paste, allow ClipShelf under System Settings → Privacy & Security → Accessibility. Without this permission, copy from the panel and paste manually.
+## 隐私与退出
 
-To start at login, add the app in System Settings → General → Login Items. To stop recording, right-click the list and choose **退出 ClipShelf**. To uninstall, remove the login item, quit, then remove the app. [Remove saved data separately](PRIVACY.md#removal).
+复制敏感信息前请阅读[隐私说明](PRIVACY.md)。
 
+如需开机启动，可在“系统设置 → 通用 → 登录项”中添加应用。要停止记录，请右键点按历史列表，选择 **退出 ClipShelf**。卸载时先移除登录项、完全退出，再删除应用。[已存数据需另行清理](PRIVACY.md#removal)。
