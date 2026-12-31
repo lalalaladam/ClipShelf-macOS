@@ -14,7 +14,7 @@ Under `~/Library/Application Support/ClipShelf/` / 应用支持目录包含以�
 
 - `History.sqlite` — text and ordinary file references generally last three calendar months. Image-only path entries expire after seven days. Removing a reference leaves the original file intact. 文字和普通文件引用通常保留三个自然月，纯图片路径保留七天。删除引用不会删除原文件。
 - `Images/` — deduplicated PNGs have a seven-day retention window and a 256 MB target. 容量目标为 256 MB，去重 PNG 通常保留七天，达到容量限制时可能提前清理。
-- `runtime.txt` — build number, process ID, shortcut registration and Accessibility status. 记录构建号、进程号、快捷键注册和辅助功能状态。
+- `runtime.txt` — build number, process ID, shortcut registration and Accessibility status. 记录构建号、进程号、快捷键注册和无障碍状态。
 
 Maintenance runs at launch and hourly. Exported images in `~/Library/Caches/<bundle-id>/Exports/` are cleaned separately. Files referenced by the clipboard may remain longer. Copying paths creates text history entries.
 
@@ -22,7 +22,7 @@ Maintenance runs at launch and hourly. Exported images in `~/Library/Caches/<bun
 
 When mixed content is ready and Accessibility is enabled, a global key-down monitor checks for ⌘V to paste images in sequence. It does not log typed text. The monitor stops when the clipboard changes externally or the pending session ends.
 
-图文组合待粘贴且已授权辅助功能时，应用通过全局按键监听识别 ⌘V，以便依次粘贴图片。该监听不记录输入文字。外部更改剪贴板或待粘贴会话结束后，监听会停止。
+图文组合待粘贴且已授权无障碍时，应用通过全局按键监听识别 ⌘V，以便依次粘贴图片。该监听不记录输入文字。外部更改剪贴板或待粘贴会话结束后，监听会停止。
 
 ## Quick Look · 快速查看
 
@@ -30,11 +30,22 @@ Text and mixed previews can create private temporary files. ClipShelf removes th
 
 预览文字或图文时，ClipShelf 可能生成仅当前用户可访问的临时文件，切换或关闭预览时会清理。自构建 39 起，启动时还会尝试清理创建进程已退出的预览目录。旧版目录没有进程标识，会保留。
 
-## Accessibility · 辅助功能
+## Accessibility · 无障碍（旧称「辅助功能」）
+
+按系统版本找到 ClipShelf，打开或关闭权限。以下路径仅供参考，不代表安装包兼容所有旧系统。
+
+- **macOS 27**：系统设置 → 隐私与安全 → 无障碍
+- **macOS 26、15、14、13**：系统设置 → 隐私与安全性 → 辅助功能
+- **macOS 12**：系统偏好设置 → 安全性与隐私 → 隐私 → 辅助功能
+
+Enable or disable ClipShelf in the corresponding settings pane.
+
+- **macOS 13 and later**: System Settings → Privacy & Security → Accessibility
+- **macOS 12**: System Preferences → Security & Privacy → Privacy → Accessibility
 
 Automatic paste uses Accessibility to send keystrokes. For mixed content, ClipShelf can check the focused app or browser page URL to recognize ChatGPT and Codex and handle text and images separately. Pasted content goes to the destination app. Check the focused window before pasting.
 
-自动粘贴通过辅助功能模拟按键。处理图文时，应用可检查当前应用或浏览器页面地址，以识别 ChatGPT 和 Codex 并分别处理文字与图片。请先确认目标窗口，粘贴后的内容由接收方处理。
+自动粘贴通过无障碍模拟按键。处理图文时，应用可检查当前应用或浏览器页面地址，以识别 ChatGPT 和 Codex 并分别处理文字与图片。请先确认目标窗口，粘贴后的内容由接收方处理。
 
 Default bundle ID / 默认应用标识为 `io.github.lalalaladam.clipshelf.macos`。Replace `<bundle-id>` with the installed identifier. 自定义构建请使用实际应用标识。
 

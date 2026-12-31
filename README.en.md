@@ -12,7 +12,13 @@ The release uses an ad hoc signature and is not notarized by Apple. macOS may bl
 **Automatic paste with Return or a double-click requires Accessibility access.** ClipShelf uses it to send ⌘V to the destination app.
 
 1. Download **Build-39.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
-2. Go to **System Settings → Privacy & Security → Accessibility** and enable **ClipShelf**. If missing, click **+** and select **ClipShelf.app** in Applications.
+2. Enable **ClipShelf** in the list below. If missing, click **+** and choose **ClipShelf.app** from Applications or drag it into the list.
+
+   - **macOS 13 and later**: System Settings → Privacy & Security → Accessibility
+   - **macOS 12**: System Preferences → Security & Privacy → Privacy → Accessibility
+
+   These paths describe system settings, not compatibility with older releases.
+
 3. Copy some text, click a text field in another app, press **⌥⌘C**, select the clip and press Return.
 
 Without permission, press **⌘C** on the selected clip, then **⌘V** in the destination app.
