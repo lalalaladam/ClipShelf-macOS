@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 · Build 45
+
+- 文字和图文预览中，悬浮箭头指向还有内容的方向。点击箭头即可上下翻屏。内容显示完整时，箭头自动隐藏。
+- Floating arrows in text and mixed previews show where more content is available. Click an arrow to scroll one page. Both arrows disappear when everything fits.
+
 ## 1.0.4 · Build 44
 
 - 文字和图文预览会在还有内容的方向显示渐隐提示。滑到中间时上下两端都渐隐，内容已全部显示时边缘清晰。右侧滚动指示条仍会在停止滚动后自动隐藏。

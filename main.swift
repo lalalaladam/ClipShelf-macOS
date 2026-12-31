@@ -994,12 +994,16 @@ if test {
         shelf.detail.layoutManager?.ensureLayout(for:shelf.detail.textContainer!)
         settle()
         func checkEdges(_ top:Bool,_ bottom:Bool){
-            precondition(scrollPreview.fadesTop==top && scrollPreview.fadesBottom==bottom)
-            let clip=scrollPreview.contentView.layer!
-            if top || bottom {
-                precondition(clip.mask?.frame==clip.bounds)
-            } else {precondition(clip.mask==nil)}
+            precondition(scrollPreview.upArrow.isHidden == !top && scrollPreview.downArrow.isHidden == !bottom)
+            for button in [scrollPreview.upArrow,scrollPreview.downArrow] where !button.isHidden {
+                let center=NSPoint(x:button.frame.midX,y:button.frame.midY)
+                precondition(scrollPreview.hitTest(scrollPreview.convert(center,to:scrollPreview.superview)) === button)
+            }
         }
+        checkEdges(false,true)
+        scrollPreview.downArrow.performClick(nil);settle()
+        precondition(scrollPreview.contentView.bounds.minY>0)
+        scrollPreview.upArrow.performClick(nil);settle()
         checkEdges(false,true)
         let width=shelf.detail.frame.width
         precondition(shelf.detail.frame.height>scrollPreview.contentSize.height)
@@ -1027,7 +1031,7 @@ if test {
         checkPreviewWidth()
         precondition(!scrollPreview.indicatorVisible && scrollPreview.contentView.bounds.minY==0 && shelf.detail.frame.width==width)
         checkEdges(false,false)
-        print("Edge fades top, middle, end, short OK")
+        print("Arrow hit testing, clicks, top, middle, end, short OK")
         print("Short and long preview scrolling, stable width OK",width)
         print("14 pt text and mixed preview OK")
         shelf.detail.string="Download Apps example"

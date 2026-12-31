@@ -6,33 +6,55 @@ import Carbon
 // Keep this preview indicator independent of the system scrollbar preference.
 final class PreviewScrollView: NSScrollView {
     private let thumb = CALayer()
-    private let edgeMask = CAGradientLayer()
-    private(set) var fadesTop = false
-    private(set) var fadesBottom = false
+    let upArrow = NSButton()
+    let downArrow = NSButton()
 
-    // Mask only the clip view. The floating thumb and metadata stay fully opaque.
-    @objc func updateEdges() {
-        guard let clip = contentView.layer else { return }
+    private func installArrow(_ button:NSButton, up:Bool) {
+        let label = up ? "向上滚动一屏" : "向下滚动一屏"
+        button.title = ""
+        button.setAccessibilityLabel(label)
+        button.image = NSImage(systemSymbolName:up ? "chevron.up" : "chevron.down",
+                               accessibilityDescription:label)?.withSymbolConfiguration(
+                                .init(pointSize:13,weight:.bold))
+        button.imagePosition = .imageOnly
+        button.isBordered = false
+        button.contentTintColor = .white
+        button.wantsLayer = true
+        button.layer?.cornerRadius = 12
+        button.layer?.backgroundColor = NSColor(white:0.12,alpha:0.78).cgColor
+        button.layer?.borderColor = NSColor(white:1,alpha:0.5).cgColor
+        button.layer?.borderWidth = 1
+        button.target = self
+        button.action = #selector(pagePreview(_:))
+        button.isHidden = true
+        addSubview(button, positioned:.above, relativeTo:contentView)
+    }
+
+    override func layout() {
+        super.layout()
+        updateEdges()
+    }
+
+    @objc private func updateEdges() {
         let visible = contentView.bounds
         let height = documentView?.frame.height ?? 0
-        fadesTop = visible.minY > 0.5 && height > visible.height
-        fadesBottom = height - visible.maxY > 0.5 && height > visible.height
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        guard visible.height > 0, fadesTop || fadesBottom else {
-            clip.mask = nil
-            return
-        }
-        let fraction = min(0.5,18 / visible.height)
-        let solid = NSColor.black.cgColor
-        let faint = NSColor.black.withAlphaComponent(0.12).cgColor
-        edgeMask.frame = clip.bounds
-        edgeMask.startPoint = CGPoint(x:0.5,y:1)
-        edgeMask.endPoint = CGPoint(x:0.5,y:0)
-        edgeMask.locations = [0, NSNumber(value:Double(fraction)), NSNumber(value:Double(1-fraction)), 1]
-        edgeMask.colors = [fadesTop ? faint : solid, solid, solid, fadesBottom ? faint : solid]
-        if clip.mask !== edgeMask { clip.mask = edgeMask }
+        let x = bounds.midX - 12
+        let near:CGFloat = 5
+        let far = bounds.height - 29
+        upArrow.frame = NSRect(x:x,y:isFlipped ? near : far,width:24,height:24)
+        downArrow.frame = NSRect(x:x,y:isFlipped ? far : near,width:24,height:24)
+        upArrow.isHidden = height <= visible.height || visible.minY <= 0.5
+        downArrow.isHidden = height <= visible.height || height-visible.maxY <= 0.5
+    }
+
+    @objc private func pagePreview(_ sender:NSButton) {
+        guard let document=documentView else{return}
+        let visible=contentView.bounds
+        // Overlap both arrow areas so a line behind a button remains readable.
+        let step=max(1,visible.height-64)
+        let y=visible.minY + (sender === upArrow ? -step : step)
+        contentView.scroll(to:NSPoint(x:visible.minX,y:max(0,min(y,document.frame.height-visible.height))))
+        reflectScrolledClipView(contentView)
     }
     private var lastOffset: CGFloat = 0
     private var hideTimer: Timer?
@@ -44,7 +66,9 @@ final class PreviewScrollView: NSScrollView {
         thumb.cornerRadius = 2.5
         thumb.opacity = 0
         layer?.addSublayer(thumb)
-        contentView.wantsLayer = true
+        installArrow(upArrow,up:true)
+        installArrow(downArrow,up:false)
+        updateEdges()
         documentView?.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector:#selector(updateEdges),
             name:NSView.frameDidChangeNotification, object:documentView)
