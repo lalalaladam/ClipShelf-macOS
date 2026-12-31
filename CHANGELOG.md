@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 · Build 42
+
+- 面板默认显示最近 15 条。在第 15 条继续按 ↓ 或按住 ↓，列表会自动展开并选中第 16 条。按 ↑ 返回时列表保持展开。也可以点击「展开全部」或「收起」。选中内容不变时，预览会保留在原处。
+- The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand the list and move to clip 16. Moving back up keeps the list open. You can also click 展开全部 or 收起. The preview stays in place when the selection is unchanged.
+
 ## 1.0.1 · Build 41
 
 - 每次打开面板，先显示最近 15 条记录。点击底部的「展开全部」即可连续滚动浏览历史，再点「收起」回到最近 15 条。直接输入关键词就能搜索全部历史。

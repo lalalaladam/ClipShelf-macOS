@@ -450,7 +450,8 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                     do{let rows=s.selected;try s.window.toggleLook(Recorder.queue.sync {try History.resolve(rows)})}catch{s.status.stringValue=error.localizedDescription}
                 }
             case 125,126:
-                s.window.makeFirstResponder(s.table);s.table.keyDown(with:e)
+                s.window.makeFirstResponder(s.table)
+                s.navigateHistory(e)
             default:
                 if editing==nil && e.characters?.isEmpty==false && !e.modifierFlags.contains(.function) && !e.modifierFlags.contains(.control) {
                     s.window.makeFirstResponder(s.search)
@@ -469,6 +470,34 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         expandButton.isHidden = !search.stringValue.isEmpty || totalRows<=recentLimit
         expandButton.title = showingAll ? "收起" : "展开全部（共 \(totalRows) 条）"
     }
+    private var adjustingHistory=false
+    private var advanceAfterExpansion=false
+
+    func navigateHistory(_ event:NSEvent) {
+        let plainDown=event.keyCode==125 && event.modifierFlags.intersection([.shift,.command,.option,.control]).isEmpty
+        if plainDown && search.stringValue.isEmpty && totalRows>recentLimit &&
+            rows.count==recentLimit && table.selectedRowIndexes==[recentLimit-1] {
+            if !showingAll { toggleHistory() }
+            // Coalesce repeats while the first additional batch is in flight.
+            advanceAfterExpansion=loading
+            return
+        }
+        advanceAfterExpansion=false
+        table.keyDown(with:event)
+    }
+
+    // Appending or removing trailing rows must not rebuild an unchanged preview.
+    private func resizeHistory(keeping selection:IndexSet) {
+        let previous=table.selectedRowIndexes
+        adjustingHistory=true
+        table.noteNumberOfRowsChanged()
+        if table.selectedRowIndexes != selection {
+            table.selectRowIndexes(selection,byExtendingSelection:false)
+        }
+        adjustingHistory=false
+        if previous != table.selectedRowIndexes { update() }
+    }
+
     @objc func toggleHistory() {
         guard search.stringValue.isEmpty, !replacingPage, totalRows>recentLimit else{return}
         showingAll.toggle()
@@ -476,18 +505,15 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             moreRows=true
             fetch()
         } else {
-            // Invalidate any in-flight append before truncating the table.
             revision+=1
+            advanceAfterExpansion=false
             loading=false
             moreRows=false
-            let keep=table.selectedRowIndexes.filter{$0<recentLimit}
+            let keep=table.selectedRowIndexes.intersection(IndexSet(0..<recentLimit))
             rows=Array(rows.prefix(recentLimit))
-            table.reloadData()
-            if !rows.isEmpty {
-                table.selectRowIndexes(keep.isEmpty ? [0] : IndexSet(keep),byExtendingSelection:false)
-                table.scrollRowToVisible(0)
-            }
-            update()
+            resizeHistory(keeping:keep.isEmpty ? [0] : keep)
+            table.scrollRowToVisible(0)
+            countLabel()
         }
         updateExpansion()
     }
@@ -500,6 +526,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     @objc func refresh(){applyFilter()}
     func controlTextDidChange(_ obj:Notification){applyFilter()}
     func applyFilter(){
+        advanceAfterExpansion=false
         replacingPage=true
         expandButton.isHidden=true
         revision+=1
@@ -520,6 +547,8 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             DispatchQueue.main.async{
                 guard self.revision==v else{return}
                 self.loading=false
+                let advance=self.advanceAfterExpansion
+                self.advanceAfterExpansion=false
                 guard let page=page else{self.replacingPage=false;self.status.stringValue="无法读取历史库";self.reveal();return}
                 self.moreRows = !compact && page.count==limit
                 if anchor==nil {
@@ -530,7 +559,14 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 if anchor==nil {
                     self.table.reloadData()
                     if !page.isEmpty {self.table.scrollRowToVisible(0);self.table.selectRowIndexes([0],byExtendingSelection:false)}
-                } else {self.table.noteNumberOfRowsChanged()}
+                } else {
+                    let selection=self.table.selectedRowIndexes
+                    let next=self.recentLimit
+                    let move=advance && self.window.isVisible && self.showingAll &&
+                        self.search.stringValue.isEmpty && selection==[next-1] && self.rows.count>next
+                    self.resizeHistory(keeping:move ? [next] : selection)
+                    if move { self.table.scrollRowToVisible(next) }
+                }
                 self.replacingPage=false
                 self.countLabel()
                 if anchor==nil && q.isEmpty {self.firstPageLabel=self.status.stringValue}
@@ -615,7 +651,11 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         cell.addSubview(label)
         return cell
     }
-    func tableViewSelectionDidChange(_ notification:Notification){update()}
+    func tableViewSelectionDidChange(_ notification:Notification){
+        guard !adjustingHistory else{return}
+        advanceAfterExpansion=false
+        update()
+    }
     func update(){
 
         let items=selected
@@ -824,6 +864,44 @@ if test {
         app.activate(ignoringOtherApps:true)
         shelf.window.makeKeyAndOrderFront(nil)
         RunLoop.current.run(until:Date(timeIntervalSinceNow:0.3))
+        func settle(){RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))}
+        shelf.refresh();settle()
+        let list=shelf.table
+        let photo=shelf.rows.firstIndex(where:{$0.kind==1})!
+        list.selectRowIndexes([photo],byExtendingSelection:false);settle()
+        let originalImage=shelf.preview.image!
+        let previewGeneration=shelf.generation
+        shelf.expandButton.performClick(nil);settle()
+        precondition(list.numberOfRows>15 && shelf.preview.image===originalImage && shelf.generation==previewGeneration)
+        shelf.expandButton.performClick(nil);settle()
+        precondition(list.numberOfRows==15 && shelf.preview.image===originalImage && shelf.generation==previewGeneration)
+        print("Same selected photo and preview generation across expand/collapse OK")
+        func arrow(_ down:Bool,_ repeated:Bool=false) {
+            let key=down ? "\u{f701}" : "\u{f700}"
+            let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[.numericPad,.function],
+                timestamp:0,windowNumber:shelf.window.windowNumber,context:nil,characters:key,
+                charactersIgnoringModifiers:key,isARepeat:repeated,keyCode:down ? 125:126)!
+            shelf.navigateHistory(event)
+        }
+        shelf.window.makeFirstResponder(list)
+        list.selectRowIndexes([13],byExtendingSelection:false)
+        arrow(true)
+        precondition(list.selectedRow==14 && !shelf.showingAll)
+        arrow(true,true);arrow(true,true);settle()
+        precondition(list.selectedRow==15 && shelf.showingAll)
+        arrow(true,true);precondition(list.selectedRow==16)
+        arrow(false);arrow(false);precondition(list.selectedRow==14 && shelf.showingAll)
+        shelf.toggleHistory()
+        arrow(true);arrow(false);settle()
+        precondition(list.selectedRow==13 && shelf.showingAll)
+        shelf.toggleHistory()
+        list.selectRowIndexes([14],byExtendingSelection:false)
+        arrow(true);settle()
+        precondition(list.selectedRow==15)
+        shelf.toggleHistory()
+        precondition(list.selectedRow==0 && !shelf.showingAll)
+        print("Down tap, hold, reverse, pending cancellation and collapse OK")
+        list.deselectAll(nil)
         shelf.rows=[text[0],pics[0],file[0]]
         shelf.table.reloadData()
         shelf.window.displayIfNeeded();shelf.table.layoutSubtreeIfNeeded();shelf.table.scrollRowToVisible(1)
