@@ -95,7 +95,7 @@ func pngData(_ row:Entry) throws -> Data {
     guard CGImageDestinationFinalize(dst) else {throw Issue("PNG 转换失败")}
     return bytes as Data
 }
-func export(_ rows:[Entry],_ board:NSPasteboard,raw:Bool=false) throws -> Int {
+func export(_ rows:[Entry],_ board:NSPasteboard) throws -> Int {
     guard !rows.isEmpty else {throw Issue("请先选择记录")}
     var objects=[NSPasteboardWriting]()
     if rows.contains(where:{$0.kind==6}) {
@@ -114,9 +114,6 @@ func export(_ rows:[Entry],_ board:NSPasteboard,raw:Bool=false) throws -> Int {
                         try DocumentIssue.check(url)
                         objects.append(url as NSURL)
                     }
-                } else if raw && rows.allSatisfy({$0.kind==1}) {
-                    guard let img=NSImage(contentsOf:row.url),img.isValid else{throw row.imageIssue}
-                    objects.append(img)
                 } else {
                     let url=try cachedPNG(row)
                     objects.append(url as NSURL)
@@ -150,8 +147,12 @@ func copyPaths(_ selection:[Entry],to board:NSPasteboard)throws -> (count:Int,sk
 }
 
 final class HistoryTable:NSTableView {
+    override func menu(for event:NSEvent)->NSMenu? { nil }
+    override func rightMouseDown(with event:NSEvent) {}
+
     override func acceptsFirstMouse(for event:NSEvent?)->Bool { true }
     override func mouseDown(with event:NSEvent) {
+        if event.modifierFlags.contains(.control) { return }
         if window?.isKeyWindow==false,event.clickCount==1,
            event.modifierFlags.intersection([.shift,.command,.control,.option]).isEmpty {
             let index=row(at:convert(event.locationInWindow,from:nil))
@@ -182,7 +183,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             didSet {isHidden=stringValue.isEmpty || stringValue.hasPrefix("已载入 ")}
         }
     }
-    let status=Notice(labelWithString:""), raw=NSButton(checkboxWithTitle:"直接复制图片（仅纯图片）",target:nil,action:nil)
+    let status=Notice(labelWithString:"")
     let metadata=NSTextField(labelWithString:"")
     let summary=NSTextField(labelWithString:"")
     let sizes=OperationQueue()
@@ -193,7 +194,6 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         let token=generation
         sizes.cancelAllOperations()
         let images=items.filter{$0.kind==1}
-        raw.isEnabled = !images.isEmpty && images.count==items.count
         let prefix="图片 \(images.count) 张 · PNG 合计 "
         summary.stringValue=images.isEmpty ? "" : prefix+"计算中…"
         guard !images.isEmpty else{return}
@@ -375,13 +375,6 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         add(magnifier,10,481,16,16);add(search,32,478,796,22)
         decode.maxConcurrentOperationCount=3
         table.target=self;table.doubleAction=#selector(doubleClick)
-        let context=NSMenu()
-        for (title,action) in [("直接复制纯图片",#selector(toggleRaw(_:))),("复制上次图文中的图片",#selector(copyPendingImages)),("退出 ClipShelf",#selector(NSApplication.terminate(_:)))] {
-            if context.items.count==2 {context.addItem(.separator())}
-            let item=context.addItem(withTitle:title,action:action,keyEquivalent:"")
-            item.target = action == #selector(NSApplication.terminate(_:)) ? app:self
-        }
-        table.menu=context
         let line=NSBox();line.boxType = .separator;add(line,0,470,840,1)
         let scroll=NSScrollView();scroll.drawsBackground=false
         add(scroll,4,7,377,458)
@@ -460,18 +453,6 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             return nil
         }
 
-    }
-    @objc func toggleRaw(_ sender:NSMenuItem){
-        raw.state=raw.state == .on ? .off:.on
-        sender.state=raw.state
-    }
-    @objc func copyPendingImages(){
-        guard !pending.images.isEmpty,pending.token==NSPasteboard.general.changeCount else{status.stringValue="没有待粘贴的图片";return}
-        do {
-            _=try export(pending.images,.general)
-            Recorder.previous=NSPasteboard.general.changeCount
-            pending.stop();dismiss()
-        }catch{status.stringValue=error.localizedDescription}
     }
     var firstPageLabel=""
     var replacingPage=false
@@ -701,7 +682,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             if mixed {
                 try pending.arm(items,initial:target,manual:chat)
             } else {
-                _=try export(items,.general,raw:raw.state == .on)
+                _=try export(items,.general)
                 pending.stop()
                 Recorder.previous=NSPasteboard.general.changeCount
                 cleanup(.general)
@@ -813,7 +794,18 @@ if test {
         precondition(shelf.search.frame.maxX==828 && shelf.search.frame.height==22)
         precondition(shelf.search.frame.minY>listTop && listTop==shelf.pane.frame.maxY)
         precondition(shelf.documents.frame.maxY==listTop && shelf.preview.frame.maxY==listTop)
-        precondition(shelf.table.menu?.items.count==4)
+        precondition(shelf.table.menu == nil)
+        let selectionBeforeClick=shelf.table.selectedRowIndexes
+        for right in [true,false] {
+            let click=NSEvent.mouseEvent(with:right ? .rightMouseDown:.leftMouseDown,
+                location:shelf.table.convert(NSPoint(x:50,y:40),to:nil),
+                modifierFlags:right ? []:.control,timestamp:0,windowNumber:shelf.window.windowNumber,
+                context:nil,eventNumber:0,clickCount:1,pressure:1)!
+            precondition(shelf.table.menu(for:click) == nil)
+            if right {shelf.table.rightMouseDown(with:click)} else {shelf.table.mouseDown(with:click)}
+            precondition(shelf.table.selectedRowIndexes==selectionBeforeClick)
+        }
+        print("History right-click and control-click disabled OK")
         let iconX=rowIcon(0).convert(rowIcon(0).bounds,to:shelf.window.contentView).minX
         print("icon left inset",iconX)
         precondition((8...14).contains(iconX))

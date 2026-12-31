@@ -58,4 +58,4 @@ Unzip the archive printed by the script under `build/Archives.noindex/`, move Cl
 
 Read [Privacy](PRIVACY.md) before copying sensitive material.
 
-To start at login, add the app in System Settings → General → Login Items. To stop recording, right-click the list and choose **退出 ClipShelf**. To uninstall, remove the login item, quit, then remove the app. [Remove saved data separately](PRIVACY.md#removal).
+To start at login, add the app in System Settings → General → Login Items. To stop recording, quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal. To uninstall, remove the login item, quit, then remove the app. [Remove saved data separately](PRIVACY.md#removal).

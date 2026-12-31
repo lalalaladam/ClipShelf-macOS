@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Build 40
+
+- Removed the history context menu to prevent a crash when drawing its highlighted row.
+- 移除历史列表右键菜单，避免绘制菜单高亮行时崩溃。
+
 ## 1.0.0 · Build 39
 
 - Clean up abandoned Quick Look preview directories at startup.
