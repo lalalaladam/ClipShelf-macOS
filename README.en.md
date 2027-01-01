@@ -3,7 +3,7 @@
 <p align="center">Search your Mac’s clipboard history, preview a selection, and paste several items at once.</p>
 <p align="center"><a href="README.md">简体中文</a> · <a href="PRIVACY.md">Privacy</a> · <a href="CHANGELOG.md">Changes</a> · <a href="LICENSE">MIT</a></p>
 
-**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.6 · Build 46](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.6)
+**Apple Silicon (ARM64) · Simplified Chinese UI** · [Download v1.0.9 · Build 49](https://github.com/lalalaladam/ClipShelf-macOS/releases/tag/v1.0.9)
 
 The release uses an ad hoc signature and is not notarized by Apple. macOS may block it. You can also build from source below.
 
@@ -15,7 +15,7 @@ The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand
 
 **Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.
 
-Download **Build-46.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
+Download **Build-49.zip**, unzip it, move **ClipShelf.app** to Applications and open it there. Recording starts on launch.
 
 **macOS 27.3 and later** — Open **System Settings → Privacy & Security**.
 
