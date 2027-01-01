@@ -475,7 +475,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     var totalRows=0
     func updateExpansion() {
         expandButton.isHidden = !search.stringValue.isEmpty || totalRows<=recentLimit
-        expandButton.title = showingAll ? "收起" : "展开全部（共 \(totalRows) 条）"
+        expandButton.title = showingAll ? "收起" : "展开全部"
     }
     private var adjustingHistory=false
     private var advanceAfterExpansion=false
@@ -1145,7 +1145,8 @@ if test {
     precondition(shelf.rows.count==15 && shelf.table.doubleAction != nil)
     let t=shelf.table
     let expectedTotal=try Recorder.queue.sync {try History.count()}
-    precondition(!shelf.expandButton.isHidden && shelf.expandButton.title=="展开全部（共 \(expectedTotal) 条）")
+    precondition(shelf.totalRows==expectedTotal)
+    precondition(!shelf.expandButton.isHidden && shelf.expandButton.title=="展开全部")
     precondition(!shelf.moreRows && t.view(atColumn:0,row:0,makeIfNecessary:true)?.toolTip==nil)
     t.selectRowIndexes([1,3],byExtendingSelection:false)
     shelf.expandButton.performClick(nil)
@@ -1158,6 +1159,7 @@ if test {
     precondition(shelf.rows.count>loaded && Set(shelf.rows.map{$0.id}).count==shelf.rows.count)
     shelf.toggleHistory()
     precondition(t.numberOfRows==15 && t.selectedRowIndexes==[1,3])
+    precondition(shelf.expandButton.title=="展开全部")
     shelf.toggleHistory()
     shelf.toggleHistory()
     RunLoop.current.run(until:Date(timeIntervalSinceNow:0.15))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9 · Build 49
+
+- 「展开全部」按钮不再显示历史记录总数。
+- The 展开全部 button no longer shows the total number of clips.
+
 ## 1.0.8 · Build 48
 
 - 预览区右下角的来源和时间固定在最下行，图片数量和 PNG 大小显示在上方。
