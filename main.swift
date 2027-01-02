@@ -18,6 +18,7 @@ func expanded(_ rows:[Entry])->[Entry] {
     return rows.flatMap{[4,5].contains($0.kind) ? $0.members:[$0]}.filter{seen.insert($0.hash).inserted}
 }
 struct Entry {
+    var snippet:Snippet?
     var members=[Entry]()
     var inline=false
     let id:Int64, kind:Int
@@ -158,12 +159,23 @@ func copyPaths(_ selection:[Entry],to board:NSPasteboard)throws -> (count:Int,sk
 }
 
 final class HistoryTable:NSTableView {
-    override func menu(for event:NSEvent)->NSMenu? { nil }
-    override func rightMouseDown(with event:NSEvent) {}
+    // Row labels and keyword hints are display-only. Route their clicks to the table.
+    override func hitTest(_ point:NSPoint)->NSView? {
+        let hit=super.hitTest(point)
+        if hit is NSTextField || hit is NSImageView || hit is NSTableCellView {return self}
+        return hit
+    }
+    var snippetMenu:((Int)->NSMenu?)?
+    override func menu(for event:NSEvent)->NSMenu? {
+        snippetMenu?(row(at:convert(event.locationInWindow,from:nil)))
+    }
+    override func rightMouseDown(with event:NSEvent) {
+        if let menu=menu(for:event) { NSMenu.popUpContextMenu(menu,with:event,for:self) }
+    }
 
     override func acceptsFirstMouse(for event:NSEvent?)->Bool { true }
     override func mouseDown(with event:NSEvent) {
-        if event.modifierFlags.contains(.control) { return }
+        if event.modifierFlags.contains(.control) {rightMouseDown(with:event); return }
         if window?.isKeyWindow==false,event.clickCount==1,
            event.modifierFlags.intersection([.shift,.command,.control,.option]).isEmpty {
             let index=row(at:convert(event.locationInWindow,from:nil))
@@ -185,9 +197,13 @@ final class HistoryRow:NSTableRowView {
     }
 }
 class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelegate,NSApplicationDelegate {
-    let window=Popup(contentRect:NSMakeRect(0,0,840,508),styleMask:[.borderless],backing:.buffered,defer:false)
+    let window=Popup(contentRect:NSMakeRect(0,0,840,538),styleMask:[.borderless],backing:.buffered,defer:false)
     let search=NSTextField()
-    let documents=DocumentPane(frame:NSMakeRect(395,49,430,416))
+    let documents=DocumentPane(frame:NSMakeRect(395,49,430,446))
+    var inLibrary=false
+    let snippetLink=NSButton(title:"",target:nil,action:nil)
+    let addSnippet=NSButton(title:"＋ 添加 Snippet",target:nil,action:nil)
+    let editSnippet=NSButton(title:"编辑…",target:nil,action:nil)
     let table=HistoryTable(), preview=NSImageView(), detail=NSTextView(), pane=PreviewScrollView()
     final class Notice:NSTextField {
         override var stringValue:String {
@@ -341,6 +357,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         let front=NSWorkspace.shared.frontmostApplication
         target=front?.processIdentifier==getpid() ? nil:front
         showingAll=false
+        inLibrary=false
         search.stringValue=""
         window.closeLook()
         let screen=NSScreen.screens.first{$0.frame.contains(NSEvent.mouseLocation)} ?? NSScreen.main
@@ -375,7 +392,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         window.isOpaque=false;window.backgroundColor = .clear;window.hasShadow=true
         window.level = .floating;window.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary]
         window.hidesOnDeactivate=true;window.isMovableByWindowBackground=true
-        let back=Glass(frame:NSMakeRect(0,0,840,508))
+        let back=Glass(frame:NSMakeRect(0,0,840,538))
         window.contentView=back
         func add(_ v:NSView,_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat){
             v.frame=NSMakeRect(x,y,w,h);back.addSubview(v)
@@ -384,10 +401,10 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         search.font = .systemFont(ofSize:16);search.isBordered=false;search.drawsBackground=false
         let magnifier=NSImageView(image:NSImage(systemSymbolName:"magnifyingglass",accessibilityDescription:"搜索")!)
         magnifier.imageScaling = .scaleProportionallyUpOrDown;magnifier.contentTintColor = .secondaryLabelColor
-        add(magnifier,10,481,16,16);add(search,32,478,796,22)
+        add(magnifier,10,511,16,16);add(search,32,508,796,22)
         decode.maxConcurrentOperationCount=3
         table.target=self;table.doubleAction=#selector(doubleClick)
-        let line=NSBox();line.boxType = .separator;add(line,0,470,840,1)
+        let line=NSBox();line.boxType = .separator;add(line,0,500,840,1)
         let scroll=NSScrollView();scroll.drawsBackground=false
         add(scroll,4,37,377,428)
         expandButton.target=self
@@ -404,10 +421,10 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         let divider=NSBox();divider.boxType = .separator;add(divider,385,8,1,462)
         preview.imageScaling = .scaleProportionallyUpOrDown
         preview.wantsLayer=true
-        add(preview,395,49,430,416)
-        add(pane,395,49,440,416)
+        add(preview,395,49,430,446)
+        add(pane,395,49,440,446)
         add(choose,535,240,150,34);choose.isHidden=true
-        detail.frame=NSMakeRect(0,0,415,416);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
+        detail.frame=NSMakeRect(0,0,415,446);detail.isEditable=false;detail.isRichText=true;detail.importsGraphics=true;detail.isVerticallyResizable=true;detail.font = .systemFont(ofSize:sidebarPreviewFontSize)
         detail.textContainerInset=NSMakeSize(11,11);detail.autoresizingMask = .width
         window.contentView?.addSubview(documents)
         pane.documentView=detail
@@ -426,6 +443,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
             let item=NSMenuItem();menu.addItem(item);let sub=NSMenu(title:title);item.submenu=sub
             for (name,key,action) in items {let entry=sub.addItem(withTitle:name,action:action,keyEquivalent:key);if key=="q"{entry.target=self}}
         }
+        setupSnippets()
         app.mainMenu=menu
         NSEvent.addLocalMonitorForEvents(matching:.keyDown){[weak self] e in
             guard let s=self,e.window===s.window,app.modalWindow==nil else{return e}
@@ -461,7 +479,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 return nil
             }
             switch e.keyCode {
-            case 53:if s.window.looking{s.window.closeLook()}else{s.dismiss()}
+            case 53:if s.window.looking{s.window.closeLook()}else if s.inLibrary{s.switchLibrary()}else{s.dismiss()}
             case 36,76:s.performCopy(true,chat:e.modifierFlags.contains(.option))
             case 49 where (editing==nil || s.search.stringValue.isEmpty) && !s.selected.isEmpty:
                 if !e.isARepeat {
@@ -485,7 +503,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     var showingAll=false
     var totalRows=0
     func updateExpansion() {
-        expandButton.isHidden = !search.stringValue.isEmpty || totalRows<=recentLimit
+        expandButton.isHidden = inLibrary || !search.stringValue.isEmpty || totalRows<=recentLimit
         expandButton.title = showingAll ? "收起" : "展开全部"
     }
     private var adjustingHistory=false
@@ -545,6 +563,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     func controlTextDidChange(_ obj:Notification){applyFilter()}
     func deleteSelection(){
         let items=selected
+        guard items.allSatisfy({$0.snippet==nil}) else{NSSound.beep();return}
         guard !replacingPage,!items.isEmpty,let index=table.selectedRowIndexes.first else{return}
         do {
             try Recorder.queue.sync {try History.deleteRecords(items)}
@@ -553,6 +572,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         } catch {status.stringValue=error.localizedDescription}
     }
     func applyFilter(selecting index:Int=0){
+        updateLibrary()
         advanceAfterExpansion=false
         replacingPage=true
         expandButton.isHidden=true
@@ -566,18 +586,20 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         guard moreRows && !loading else{return}
         loading=true
         let v=revision,q=search.stringValue,anchor=rows.last
-        let compact=q.isEmpty && !showingAll
+        let library=inLibrary
+        let compact=q.isEmpty && !showingAll && !library
         let limit=compact ? recentLimit : max(50,index+1)
+        let existing=q.isEmpty ? [] : Array(rows.prefix{$0.snippet != nil})
         Recorder.queue.async {
-            let total=q.isEmpty && anchor==nil ? try? History.count() : nil
-            let page=try? History.page(q,before:anchor,limit:limit)
+            let total=q.isEmpty && anchor==nil && !library ? try? History.count() : nil
+            let result=try? History.searchPage(q,library:library,anchor:anchor,existing:existing,limit:limit)
             DispatchQueue.main.async{
                 guard self.revision==v else{return}
                 self.loading=false
                 let advance=self.advanceAfterExpansion
                 self.advanceAfterExpansion=false
-                guard let page=page else{self.replacingPage=false;self.status.stringValue="无法读取历史库";self.reveal();return}
-                self.moreRows = !compact && page.count==limit
+                guard let (page,more)=result else{self.replacingPage=false;self.status.stringValue="无法读取历史库";self.reveal();return}
+                self.moreRows = !compact && more
                 if anchor==nil {
                     self.totalRows=total ?? 0
                     self.updateExpansion()
@@ -600,7 +622,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 }
                 self.replacingPage=false
                 self.countLabel()
-                if anchor==nil && q.isEmpty {self.firstPageLabel=self.status.stringValue}
+                if anchor==nil && q.isEmpty && !library {self.firstPageLabel=self.status.stringValue}
                 if anchor==nil && self.pendingReveal != nil {
                     // Give the initial preview up to 50 ms before showing.
                     if page.first?.kind==1 || isMixedPreview(expanded(self.selected)) {
@@ -660,7 +682,10 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         let r=rows[row], cell=NSTableCellView(), icon=NSImageView()
         let group=[4,5].contains(r.kind)
         let isImage=r.isImageRow
-        if !group,let appIcon=sourceIcon(r.source) {
+        if r.snippet != nil {
+            icon.image=NSImage(systemSymbolName:"star.fill",accessibilityDescription:"Snippet")
+            icon.contentTintColor = .systemOrange
+        } else if !group,let appIcon=sourceIcon(r.source) {
             icon.image=appIcon
         } else if group || !isImage {
             let symbol=group ? "square.stack.3d.up":(r.kind==0 || r.kind==6 ? "text.alignleft":"doc.on.doc")
@@ -685,7 +710,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
                 labelX=marker.frame.maxX+4
             }
         }
-        var title=String(r.title.prefix(200))
+        var title=String((r.snippet?.name ?? r.title).prefix(200))
         if r.kind==1 && r.paths.isEmpty {
             title=r.time>0 ? "图片  ·  "+Self.imageDate.string(from:Date(timeIntervalSinceReferenceDate:r.time)):"图片"
         } else if group && title.hasPrefix("组合 · ") {title.removeFirst(5)}
@@ -694,6 +719,16 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         label.lineBreakMode = r.paths.isEmpty ? .byTruncatingTail:.byTruncatingMiddle
         label.font = .systemFont(ofSize:15)
         label.frame=NSMakeRect(labelX,4,360-labelX,20)
+        if let key=r.snippet?.keyword,!key.isEmpty {
+            let hint=NSTextField(labelWithString:key)
+            hint.textColor = .secondaryLabelColor
+            hint.font = .systemFont(ofSize:12)
+            hint.lineBreakMode = .byTruncatingTail
+            let width=min(136,hint.intrinsicContentSize.width+4)
+            hint.frame=NSMakeRect(360-width,6,width,16)
+            label.frame.size.width-=width+8
+            cell.addSubview(hint)
+        }
         cell.addSubview(label)
         return cell
     }
@@ -705,6 +740,8 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     func update(){
 
         let items=selected
+        editSnippet.isHidden = items.count != 1 || items.first?.snippet == nil
+        metadata.frame=editSnippet.isHidden ? NSMakeRect(403,6,414,18):NSMakeRect(475,6,342,18)
         documents.reset()
         documents.missing=[];documents.onLocate=nil
         showSize(expanded(items).flatMap{$0.pieces()})
@@ -854,6 +891,7 @@ if test {
     let b=NSPasteboard.withUniqueName()
     defer {b.releaseGlobally();sqlite3_close(History.db);try? fm.removeItem(at:cache)}
     try History.open()
+    try verifySnippets()
     try verifyPreviewCleanup()
     try verifyBookmarks()
     let old=Date.timeIntervalSinceReferenceDate-86400*100
@@ -914,6 +952,30 @@ if test {
         func settle(){RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))}
         shelf.refresh();settle()
         let list=shelf.table
+        shelf.snippetLink.performClick(nil);settle()
+        precondition(shelf.inLibrary && shelf.rows.isEmpty && !shelf.addSnippet.isHidden)
+        let timer=Timer(timeInterval:0.2,repeats:false){ _ in
+            guard let modal=app.modalWindow else{fatalError("Missing snippet editor")}
+            func views(_ v:NSView)->[NSView] { [v]+v.subviews.flatMap(views) }
+            let controls=views(modal.contentView!)
+            let fields=controls.compactMap{$0 as? NSTextField}.filter{$0.isEditable && !($0 is NSComboBox)}
+            fields.first{$0.placeholderString=="例如：工作邮箱"}!.stringValue="演示"
+            fields.first{$0.placeholderString=="仅用于搜索（可选）"}!.stringValue="demo51"
+            controls.compactMap{$0 as? NSTextView}.first{!$0.isFieldEditor}!.string="第一行\n第二行"
+            controls.compactMap{$0 as? NSButton}.first{$0.title=="保存"}!.performClick(nil)
+        }
+        RunLoop.main.add(timer,forMode:.modalPanel)
+        shelf.addSnippet.performClick(nil);settle()
+        precondition(shelf.selected.first?.snippet?.name=="演示" && !shelf.editSnippet.isHidden)
+        let demo=shelf.selected.first!.snippet!
+        shelf.snippetLink.performClick(nil);settle()
+        shelf.search.stringValue="demo51";shelf.refresh();settle()
+        precondition(shelf.snippetLink.isHidden && shelf.detail.string=="第一行\n第二行")
+        _=try export(shelf.selected,b)
+        precondition(b.string(forType:.string)==demo.body)
+        try Recorder.queue.sync {try demo.remove()}
+        shelf.search.stringValue="";shelf.refresh();settle()
+        print("Snippet editor, unified search, preview and pasteboard OK")
         let photo=shelf.rows.firstIndex(where:{$0.kind==1})!
         list.selectRowIndexes([photo],byExtendingSelection:false);settle()
         let originalImage=shelf.preview.image!
@@ -979,8 +1041,8 @@ if test {
         print("Finder app icon and unknown source fallback OK")
         let listTop=shelf.table.enclosingScrollView!.frame.maxY
         precondition(shelf.search.frame.maxX==828 && shelf.search.frame.height==22)
-        precondition(shelf.search.frame.minY>listTop && listTop==shelf.pane.frame.maxY)
-        precondition(shelf.documents.frame.maxY==listTop && shelf.preview.frame.maxY==listTop)
+        precondition(shelf.search.frame.minY>listTop && listTop==shelf.pane.frame.maxY-30)
+        precondition(shelf.documents.frame.maxY==listTop+30 && shelf.preview.frame.maxY==listTop+30)
         precondition(shelf.table.menu == nil)
         let selectionBeforeClick=shelf.table.selectedRowIndexes
         for right in [true,false] {

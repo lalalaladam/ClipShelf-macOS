@@ -13,6 +13,7 @@ ClipShelf 在后台持续检查系统剪贴板。文字、来源应用、时间�
 Under `~/Library/Application Support/ClipShelf/` / 应用支持目录包含以下内容
 
 - `History.sqlite` — text and ordinary file references generally last three calendar months. Image-only path entries expire after seven days. Removing a reference leaves the original file intact. 文字和普通文件引用通常保留三个自然月，纯图片路径保留七天。删除引用不会删除原文件。
+- Snippets stay in a separate table in `History.sqlite` until manually deleted. 手动保存的 Snippet 位于同一数据库的独立表中，不随历史过期。
 - `Images/` — deduplicated PNGs have a seven-day retention window and a 256 MB target. 容量目标为 256 MB，去重 PNG 通常保留七天，达到容量限制时可能提前清理。
 - `runtime.txt` — build number, process ID, shortcut registration and Accessibility status. 记录构建号、进程号、快捷键注册和无障碍状态。
 

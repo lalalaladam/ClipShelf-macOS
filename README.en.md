@@ -11,6 +11,8 @@ Arrows and the scroll indicator sit beside the preview, clear of text and images
 
 The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand the list and move to clip 16. Moving back up keeps the list open. You can also click 展开全部 or 收起. The preview stays in place when the selection is unchanged. Search always covers the full history.
 
+Open **All Snippets → ＋ 添加 Snippet** to save text with a name, optional keyword and category. Matching snippets appear first in history searches. Press Return to paste or right-click a starred row to edit or delete it. Keywords do not trigger text expansion.
+
 ## Installation and Accessibility
 
 **Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.11 · Build 51
+
+- 新增 All Snippets，支持手动添加、编辑、分类和删除常用文本。搜索优先显示匹配项，并隐藏同文的普通历史结果。
+- Add, edit, categorize and delete saved text in All Snippets. Matching snippets precede history results and hide duplicate plain text.
+
 ## 1.0.10 · Build 50
 
 - 历史列表用蓝色图片图标标记图片和纯图片组合，保留来源应用图标和原有行高。

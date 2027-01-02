@@ -25,6 +25,7 @@ enum History {
         sqlite3_busy_timeout(db,1500)
         try execute("PRAGMA secure_delete=ON")
         try execute("CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,kind INTEGER,title TEXT,app TEXT,key TEXT UNIQUE,paths TEXT,ts REAL)")
+        try execute("CREATE TABLE IF NOT EXISTS snippets(id INTEGER PRIMARY KEY,name TEXT NOT NULL,keyword TEXT NOT NULL,category TEXT NOT NULL,body TEXT NOT NULL)")
         try execute("CREATE INDEX IF NOT EXISTS byTime ON clips(ts DESC,id DESC)")
         var hasRemoved=false
         try execute("PRAGMA table_info(clips)") { if str($0,1)=="removed" {hasRemoved=true} }
@@ -57,6 +58,7 @@ enum History {
         return key
     }
     static func markCopied(_ items:[Entry]) throws {
+        guard !items.contains(where:{$0.snippet != nil}) else{return}
         if items.count>1 {try saveGroup(items);return}
         guard let row=items.first else{return}
         try execute("UPDATE clips SET ts=? WHERE key=?",[String(Date.timeIntervalSinceReferenceDate),row.hash])
