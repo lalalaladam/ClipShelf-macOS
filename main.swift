@@ -27,6 +27,17 @@ struct Entry {
     var linked:URL?=nil
     var time:Double=0
     var paths=[String]()
+    var isImageRow:Bool {
+        switch kind {
+        case 1: return true
+        case 2:
+            return !paths.isEmpty && paths.allSatisfy {
+                UTType(filenameExtension:($0 as NSString).pathExtension)?.conforms(to:.image)==true
+            }
+        case 4,5: return !members.isEmpty && members.allSatisfy(\.isImageRow)
+        default: return false
+        }
+    }
     var url:URL {linked ?? historyRoot.appendingPathComponent(hash)}
     func files() throws -> [URL] {
         guard unresolved.isEmpty else {throw Issue("请先重新关联失联文件")}
@@ -648,10 +659,11 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         if row>=rows.count-10 {fetch()}
         let r=rows[row], cell=NSTableCellView(), icon=NSImageView()
         let group=[4,5].contains(r.kind)
-        let symbol=group ? "square.stack.3d.up":(r.kind==0 || r.kind==6 ? "text.alignleft":(r.kind==1 ? "photo":"doc.on.doc"))
+        let isImage=r.isImageRow
         if !group,let appIcon=sourceIcon(r.source) {
             icon.image=appIcon
-        } else {
+        } else if group || !isImage {
+            let symbol=group ? "square.stack.3d.up":(r.kind==0 || r.kind==6 ? "text.alignleft":"doc.on.doc")
             icon.image=NSImage(systemSymbolName:symbol,accessibilityDescription:nil)
             icon.contentTintColor = .secondaryLabelColor
         }
@@ -659,6 +671,20 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.frame=NSMakeRect(6,5,18,18)
         cell.addSubview(icon)
+        var labelX:CGFloat=30
+        if isImage {
+            // Use the source slot when the app is unknown, so the symbol only appears once.
+            let marker=icon.image == nil ? icon:NSImageView()
+            marker.image=NSImage(systemSymbolName:"photo.fill",accessibilityDescription:"图片")
+            marker.setAccessibilityLabel("图片")
+            marker.contentTintColor = .systemBlue
+            if marker !== icon {
+                marker.imageScaling = .scaleProportionallyUpOrDown
+                marker.frame=NSMakeRect(labelX,5,18,18)
+                cell.addSubview(marker)
+                labelX=marker.frame.maxX+4
+            }
+        }
         var title=String(r.title.prefix(200))
         if r.kind==1 && r.paths.isEmpty {
             title=r.time>0 ? "图片  ·  "+Self.imageDate.string(from:Date(timeIntervalSinceReferenceDate:r.time)):"图片"
@@ -667,7 +693,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         label.maximumNumberOfLines=1
         label.lineBreakMode = r.paths.isEmpty ? .byTruncatingTail:.byTruncatingMiddle
         label.font = .systemFont(ofSize:15)
-        label.frame=NSMakeRect(30,4,330,20)
+        label.frame=NSMakeRect(labelX,4,360-labelX,20)
         cell.addSubview(label)
         return cell
     }
@@ -923,13 +949,31 @@ if test {
         precondition(list.selectedRow==0 && !shelf.showingAll)
         print("Down tap, hold, reverse, pending cancellation and collapse OK")
         list.deselectAll(nil)
-        shelf.rows=[text[0],pics[0],file[0]]
+        let finderPhoto=Entry(id:-90,kind:2,title:"IMG_3821.HEIC",source:"Finder",hash:"finder-photo",paths:["/tmp/IMG_3821.HEIC"]).recognizingImage()
+        var photos=Entry(id:-91,kind:4,title:"组合 · 2张图片",source:"ClipShelf",hash:"photos")
+        photos.members=[pics[0],finderPhoto]
+        var mixedFiles=file[0]
+        mixedFiles.paths+=finderPhoto.paths
+        precondition(photos.isImageRow && !mixedFiles.isImageRow)
+        shelf.rows=[text[0],pics[0],file[0],finderPhoto,photos]
         shelf.table.reloadData()
         shelf.window.displayIfNeeded();shelf.table.layoutSubtreeIfNeeded();shelf.table.scrollRowToVisible(1)
-        func rowIcon(_ index:Int)->NSImageView {
+        func rowIcons(_ index:Int)->[NSImageView] {
             let cell=shelf.table.view(atColumn:0,row:index,makeIfNecessary:true)!
-            return cell.subviews.compactMap{$0 as? NSImageView}.first!
+            return cell.subviews.compactMap{$0 as? NSImageView}
         }
+        func rowIcon(_ index:Int)->NSImageView {rowIcons(index)[0]}
+        for index in 0...4 {
+            let icons=rowIcons(index)
+            precondition(icons.count==(index>=3 ? 2:1))
+            let blue=icons.filter{$0.image != nil && $0.contentTintColor == .systemBlue}
+            precondition(blue.count==([1,3,4].contains(index) ? 1:0))
+        }
+        let photoCell=list.view(atColumn:0,row:3,makeIfNecessary:true)!
+        let photoLabel=photoCell.subviews.compactMap{$0 as? NSTextField}.first!
+        precondition(rowIcon(3).image==rowIcon(2).image && photoLabel.stringValue==finderPhoto.title)
+        precondition(rowIcon(3).frame.maxX<rowIcons(3)[1].frame.minX && rowIcons(3)[1].frame.maxX<photoLabel.frame.minX)
+        print("Blue photo icon, source, filename and spacing OK")
         precondition(rowIcon(2).image != nil && rowIcon(2).contentTintColor == nil)
         precondition(rowIcon(0).image != nil && rowIcon(0).contentTintColor != nil)
         print("Finder app icon and unknown source fallback OK")

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10 · Build 50
+
+- 历史列表用蓝色图片图标标记图片和纯图片组合，保留来源应用图标和原有行高。
+- A blue photo icon marks images and image-only groups in the history list. Source app icons and row height stay the same.
+
 ## 1.0.9 · Build 49
 
 - 「展开全部」按钮不再显示历史记录总数。
