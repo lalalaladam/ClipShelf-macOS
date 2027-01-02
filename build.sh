@@ -8,7 +8,7 @@ mkdir -p "$stage"/ClipShelf.app/Contents/MacOS
 mkdir -p "$stage/ClipShelf.app/Contents/Resources"
 cp Resources/ClipShelf.icns "$stage/ClipShelf.app/Contents/Resources/"
 cp AppInfo.plist "$stage"/ClipShelf.app/Contents/Info.plist
-swiftc -module-cache-path build/ModuleCache main.swift Snippets.swift Mixed.swift Recorder.swift History.swift Bookmarks.swift ChatPaste.swift Preview.swift Temporary.swift Documents.swift DocumentTests.swift -o "$stage"/ClipShelf.app/Contents/MacOS/ClipShelf
+swiftc -module-cache-path build/ModuleCache main.swift Snippets.swift SnippetManager.swift Mixed.swift Recorder.swift History.swift Bookmarks.swift ChatPaste.swift Preview.swift Temporary.swift Documents.swift DocumentTests.swift -o "$stage"/ClipShelf.app/Contents/MacOS/ClipShelf
 # Use ad hoc signing unless a certificate fingerprint is supplied.
 identity="${CLIPSHELF_SIGN_IDENTITY:--}"
 info="$stage/ClipShelf.app/Contents/Info.plist"

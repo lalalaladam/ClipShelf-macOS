@@ -201,6 +201,8 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
     let search=NSTextField()
     let documents=DocumentPane(frame:NSMakeRect(395,49,430,446))
     var inLibrary=false
+    var manager:SnippetManager?
+    let manageButton=NSButton(title:"",target:nil,action:nil)
     let snippetLink=NSButton(title:"",target:nil,action:nil)
     let addSnippet=NSButton(title:"＋ 添加 Snippet",target:nil,action:nil)
     let editSnippet=NSButton(title:"编辑…",target:nil,action:nil)
@@ -372,7 +374,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         }
         refresh()
     }
-    @objc func hidePanel(){dismiss()}
+    @objc func hidePanel(){if app.modalWindow==nil {dismiss();app.hide(nil)}}
     func dismiss(){
         pendingReveal=nil
         documents.reset()
@@ -380,7 +382,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         stopOutsideMonitor()
         window.closeLook()
         window.orderOut(nil)
-        if app.isActive {app.hide(nil)}
+        if app.isActive && manager?.window.isVisible != true {app.hide(nil)}
         replacingPage=true
         search.stringValue="";revision+=1;rows=[];table.reloadData();preview.image=nil;detail.string=""
         if status.stringValue != firstPageLabel {status.stringValue=firstPageLabel}
@@ -976,6 +978,8 @@ if test {
         try Recorder.queue.sync {try demo.remove()}
         shelf.search.stringValue="";shelf.refresh();settle()
         print("Snippet editor, unified search, preview and pasteboard OK")
+        try verifySnippetManager(shelf)
+        shelf.present();settle()
         let photo=shelf.rows.firstIndex(where:{$0.kind==1})!
         list.selectRowIndexes([photo],byExtendingSelection:false);settle()
         let originalImage=shelf.preview.image!

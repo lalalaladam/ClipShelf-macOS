@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.12 · Build 52
+
+- 从 All Snippets 底部齿轮打开独立管理窗口，支持分类管理、排序、批量移动与删除，以及 JSON 备份和恢复。
+- Manage categories, sort snippets, move or delete multiple rows and restore JSON backups from the new management window.
+
 ## 1.0.11 · Build 51
 
 - 新增 All Snippets，支持手动添加、编辑、分类和删除常用文本。搜索优先显示匹配项，并隐藏同文的普通历史结果。

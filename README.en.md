@@ -13,6 +13,8 @@ The panel opens with 15 recent clips. Press ↓ on clip 15 or hold ↓ to expand
 
 Open **All Snippets → ＋ 添加 Snippet** to save text with a name, optional keyword and category. Matching snippets appear first in history searches. Press Return to paste or right-click a starred row to edit or delete it. Keywords do not trigger text expansion.
 
+Click the gear in **All Snippets** to manage categories in a separate window. Deleting a category returns its entries to 默认. Search, sort by column, double-click to edit, or move and delete multiple rows. Export saves every category and snippet as plain JSON. Import merges a ClipShelf backup without overwriting existing entries.
+
 ## Installation and Accessibility
 
 **Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.

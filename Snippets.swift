@@ -1,11 +1,12 @@
 import AppKit
 import SQLite3
 
-struct Snippet {
+struct Snippet:Codable {
     var id:Int64=0
     var name="", keyword="", category="默认", body=""
 
     func save() throws {
+        try History.execute("INSERT OR IGNORE INTO snippetCategories VALUES(?)",[category])
         let fields=[name,keyword,category,body]
         if id==0 {
             try History.execute("INSERT INTO snippets(name,keyword,category,body) VALUES(?,?,?,?)",fields)
@@ -43,7 +44,8 @@ extension Shelf {
     func setupSnippets() {
         for (button,action,frame) in [
             (snippetLink,#selector(switchLibrary),NSMakeRect(9,467,365,29)),
-            (addSnippet,#selector(newSnippet),NSMakeRect(8,5,368,29)),
+            (addSnippet,#selector(newSnippet),NSMakeRect(8,5,326,29)),
+            (manageButton,#selector(manageSnippets),NSMakeRect(337,5,39,29)),
             (editSnippet,#selector(editSelected),NSMakeRect(398,6,70,29))
         ] {
             button.target=self
@@ -52,6 +54,8 @@ extension Shelf {
             button.frame=frame
             window.contentView?.addSubview(button)
         }
+        manageButton.image=NSImage(systemSymbolName:"gearshape",accessibilityDescription:"管理 Snippets")
+        manageButton.toolTip="管理 Snippets"
         snippetLink.isBordered=false
         snippetLink.alignment = .left
         snippetLink.font = .systemFont(ofSize:15,weight:.medium)
@@ -75,6 +79,7 @@ extension Shelf {
         snippetLink.title=inLibrary ? "  返回剪贴板历史" : "  All Snippets  ›"
         snippetLink.image=NSImage(systemSymbolName:inLibrary ? "chevron.left":"star.square.fill",accessibilityDescription:nil)
         search.placeholderString=inLibrary ? "搜索 Snippets":"搜索剪贴板历史"
+        manageButton.isHidden = !inLibrary
         addSnippet.isHidden = !inLibrary
         table.enclosingScrollView?.frame.size.height=visible ? 428:458
     }
@@ -87,6 +92,11 @@ extension Shelf {
         refresh()
     }
 
+    @objc func manageSnippets() {
+        if manager==nil {manager=SnippetManager(owner:self)}
+        manager?.show()
+        dismiss()
+    }
     @objc func newSnippet() { if inLibrary { editor(Snippet()) } }
     @objc func editSelected() {
         if selected.count==1,let item=selected.first?.snippet {editor(item)}
@@ -102,11 +112,12 @@ extension Shelf {
         guard alert.runModal() == .alertSecondButtonReturn else{return}
         do {
             try Recorder.queue.sync {try item.remove()}
+            if manager?.window.isVisible==true {manager?.reload()}
             applyFilter(selecting:max(0,table.selectedRow))
         } catch {NSAlert(error:error).runModal()}
     }
 
-    func editor(_ item:Snippet) {
+    func editor(_ item:Snippet,fromManager:Bool=false) {
         window.closeLook()
         let alert=NSAlert()
         alert.messageText=item.id==0 ? "添加 Snippet":"编辑 Snippet"
@@ -117,9 +128,7 @@ extension Shelf {
         var groups=["默认"]
         do {
             try Recorder.queue.sync {
-                try History.execute("SELECT DISTINCT category FROM snippets WHERE category<>'默认' ORDER BY category"){
-                    groups.append(History.str($0,0))
-                }
+                groups=try SnippetArchive.categories()
             }
         } catch {NSAlert(error:error).runModal();return}
         group.addItems(withObjectValues:groups)
@@ -159,7 +168,7 @@ extension Shelf {
         alert.addButton(withTitle:"保存")
         alert.addButton(withTitle:"取消")
         alert.window.initialFirstResponder=name
-        defer {window.makeFirstResponder(search)}
+        defer {if window.isVisible {window.makeFirstResponder(search)}}
         while alert.runModal() == .alertFirstButtonReturn {
             let fields=[name,keyword,group].map{$0.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)}
             guard !fields[0].isEmpty,!body.string.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {
@@ -171,6 +180,8 @@ extension Shelf {
                               category:fields[2].isEmpty ? "默认":fields[2],body:body.string)
             do {
                 try Recorder.queue.sync {try value.save()}
+                if fromManager {manager?.didSave(value);if window.isVisible {refresh()};return}
+                if manager?.window.isVisible==true {manager?.reload()}
                 if item.id==0 {search.stringValue=""}
                 applyFilter(selecting:item.id==0 ? 0:max(0,table.selectedRow))
                 return

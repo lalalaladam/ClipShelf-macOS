@@ -26,6 +26,9 @@ enum History {
         try execute("PRAGMA secure_delete=ON")
         try execute("CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY,kind INTEGER,title TEXT,app TEXT,key TEXT UNIQUE,paths TEXT,ts REAL)")
         try execute("CREATE TABLE IF NOT EXISTS snippets(id INTEGER PRIMARY KEY,name TEXT NOT NULL,keyword TEXT NOT NULL,category TEXT NOT NULL,body TEXT NOT NULL)")
+        try execute("CREATE TABLE IF NOT EXISTS snippetCategories(name TEXT PRIMARY KEY NOT NULL)")
+        try execute("INSERT OR IGNORE INTO snippetCategories VALUES('默认')")
+        try execute("INSERT OR IGNORE INTO snippetCategories SELECT DISTINCT category FROM snippets")
         try execute("CREATE INDEX IF NOT EXISTS byTime ON clips(ts DESC,id DESC)")
         var hasRemoved=false
         try execute("PRAGMA table_info(clips)") { if str($0,1)=="removed" {hasRemoved=true} }
