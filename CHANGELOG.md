@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.14 · Build 54
+
+- 快速列表仅显示星标和名称，关键词仍可搜索并在管理窗口查看。
+- Show only the star and name in quick snippet rows. Keywords remain searchable and visible in the manager.
+
 ## 1.0.13 · Build 53
 
 - 每条 Snippet 支持多个关键词及别名。管理窗口可为任意搜索词拖动排序，JSON 备份包含排序记录。

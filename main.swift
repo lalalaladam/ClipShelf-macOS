@@ -159,7 +159,7 @@ func copyPaths(_ selection:[Entry],to board:NSPasteboard)throws -> (count:Int,sk
 }
 
 final class HistoryTable:NSTableView {
-    // Row labels and keyword hints are display-only. Route their clicks to the table.
+    // Row labels and icons are display-only. Route their clicks to the table.
     override func hitTest(_ point:NSPoint)->NSView? {
         let hit=super.hitTest(point)
         if hit is NSTextField || hit is NSImageView || hit is NSTableCellView {return self}
@@ -721,16 +721,6 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         label.lineBreakMode = r.paths.isEmpty ? .byTruncatingTail:.byTruncatingMiddle
         label.font = .systemFont(ofSize:15)
         label.frame=NSMakeRect(labelX,4,360-labelX,20)
-        if let key=r.snippet?.keywordLabel,!key.isEmpty {
-            let hint=NSTextField(labelWithString:key)
-            hint.textColor = .secondaryLabelColor
-            hint.font = .systemFont(ofSize:12)
-            hint.lineBreakMode = .byTruncatingTail
-            let width=min(136,hint.intrinsicContentSize.width+4)
-            hint.frame=NSMakeRect(360-width,6,width,16)
-            label.frame.size.width-=width+8
-            cell.addSubview(hint)
-        }
         cell.addSubview(label)
         return cell
     }
@@ -971,9 +961,16 @@ if test {
         precondition(shelf.selected.first?.snippet?.name=="演示" && !shelf.editSnippet.isHidden)
         let demo=shelf.selected.first!.snippet!
         precondition(demo.keywords==["demo51","demo 53"])
+        func checkSnippetTitle() {
+            let cell=list.view(atColumn:0,row:list.selectedRow,makeIfNecessary:true)!
+            let labels=cell.subviews.compactMap{$0 as? NSTextField}
+            precondition(labels.count==1 && labels[0].stringValue==demo.name && labels[0].frame.maxX==360)
+        }
+        checkSnippetTitle()
         shelf.snippetLink.performClick(nil);settle()
         shelf.search.stringValue="demo51";shelf.refresh();settle()
         precondition(shelf.snippetLink.isHidden && shelf.detail.string=="第一行\n第二行")
+        checkSnippetTitle()
         _=try export(shelf.selected,b)
         precondition(b.string(forType:.string)==demo.body)
         try Recorder.queue.sync {try demo.remove()}
