@@ -15,6 +15,8 @@ Open **All Snippets → ＋ 添加 Snippet** to save text with a name, optional 
 
 Click the gear in **All Snippets** to manage categories in a separate window. Deleting a category returns its entries to 默认. Search, sort by column, double-click to edit, or move and delete multiple rows. Export saves every category and snippet as plain JSON. Import merges a ClipShelf backup without overwriting existing entries.
 
+Use Return or commas to enter multiple keywords and aliases. In the manager, search for any text and drag matching rows to save their order for that query, ignoring case. The main panel follows the same order. 恢复默认排序 resets only that query. Clear the search to sort by column.
+
 ## Installation and Accessibility
 
 **Updating?** Quit ClipShelf in Activity Monitor or run `killall ClipShelf` in Terminal before replacing the app. Your existing history stays in place.

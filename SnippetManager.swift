@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SnippetArchive:Codable {
     var groups:[String]
     var records:[Snippet]
+    var orders:[String:[Int64]]?
 
     static func categories() throws -> [String] {
         var names=[String]()
@@ -14,7 +15,7 @@ struct SnippetArchive:Codable {
     }
 
     static func read() throws -> Self {
-        try Self(groups:categories(),records:Snippet.matches("").compactMap{$0.snippet})
+        try Self(groups:categories(),records:Snippet.matches("").compactMap{$0.snippet},orders:Snippet.orders())
     }
 
     static func write<T>(_ work:() throws -> T) throws -> T {
@@ -49,16 +50,24 @@ struct SnippetArchive:Codable {
             for name in groups where !name.isEmpty {
                 try History.execute("INSERT OR IGNORE INTO snippetCategories VALUES(?)",[name])
             }
-            func key(_ item:Snippet)->[String] {[item.name,item.keyword,item.category,item.body]}
-            var counts=Dictionary(grouping:try Self.read().records,by:key).mapValues{$0.count}
+            func key(_ item:Snippet)->[[String]] {[[item.name,item.category,item.body],item.keywords,item.aliases ?? []]}
+            let current=try Self.read()
+            var available=Dictionary(grouping:current.records,by:key)
+            var mapped=[Int64:Int64]()
             var added=0
             for var item in records.reversed() {
                 guard !item.name.isEmpty,!item.category.isEmpty else{throw Issue("备份中存在空名称或空分类")}
-                let fields=key(item)
-                if counts[fields,default:0]>0 {counts[fields,default:0]-=1;continue}
-                item.id=0
-                try item.save()
-                added+=1
+                let fields=key(item),source=item.id
+                if let match=available[fields]?.popLast() {
+                    mapped[source]=match.id
+                } else {
+                    item.id=0
+                    mapped[source]=try item.save()
+                    added+=1
+                }
+            }
+            for (query,ids) in orders ?? [:] where current.orders?[query.lowercased()]==nil {
+                try Snippet.setOrder(query,ids.compactMap{mapped[$0]})
             }
             return added
         }
@@ -134,6 +143,9 @@ final class SnippetManager:NSObject,NSTableViewDelegate,NSTableViewDataSource,NS
             table.delegate=self
             table.dataSource=self
         }
+        list.registerForDraggedTypes([dragType])
+        list.setDraggingSourceOperationMask(.move,forLocal:true)
+        list.setDraggingSourceOperationMask([],forLocal:false)
         list.target=self
         list.doubleAction=#selector(edit)
         button("＋",#selector(createGroup),16,57,38)
@@ -151,6 +163,10 @@ final class SnippetManager:NSObject,NSTableViewDelegate,NSTableViewDataSource,NS
         button("导入…",#selector(loadBackup),16,13,80)
         button("导出…",#selector(backup),98,13,80)
         button("完成",#selector(finish),798,13,86,right)
+        add(orderHint,230,18,330,20)
+        orderHint.textColor = .secondaryLabelColor
+        orderHint.font = .systemFont(ofSize:12)
+        button("恢复默认排序",#selector(resetOrder),568,13,126)
         window.initialFirstResponder=search
     }
 
@@ -189,18 +205,70 @@ final class SnippetManager:NSObject,NSTableViewDelegate,NSTableViewDataSource,NS
     func value(_ item:Snippet,_ key:String)->String {
         switch key {
         case "名称":return item.name
-        case "关键词":return item.keyword
+        case "关键词":return item.keywordLabel
         case "分类":return item.category
         default:return item.body
         }
     }
+    let orderHint=NSTextField(labelWithString:"")
+    let dragType=NSPasteboard.PasteboardType("io.github.lalalaladam.clipshelf.snippet-row")
+    var query:String {search.stringValue.lowercased()}
+    var ranked:[Snippet] {Snippet.ranked(archive.records,query,archive.orders?[query] ?? [])}
+
+    @objc func resetOrder() {
+        let q=query
+        change {try Snippet.setOrder(q,[])}
+    }
+
+    func tableView(_ table:NSTableView,pasteboardWriterForRow row:Int)->NSPasteboardWriting? {
+        guard table===list,!query.isEmpty,visible.indices.contains(row) else{return nil}
+        let writer=NSPasteboardItem()
+        writer.setString(String(visible[row].id),forType:dragType)
+        return writer
+    }
+
+    func tableView(_ table:NSTableView,validateDrop info:NSDraggingInfo,proposedRow row:Int,
+                   proposedDropOperation operation:NSTableView.DropOperation)->NSDragOperation {
+        guard table===list,info.draggingSource as? NSTableView === list,!query.isEmpty,row>=0 else{return []}
+        list.setDropRow(row,dropOperation:.above)
+        return .move
+    }
+
+    func tableView(_ table:NSTableView,acceptDrop info:NSDraggingInfo,row:Int,
+                   dropOperation operation:NSTableView.DropOperation)->Bool {
+        guard table===list,info.draggingSource as? NSTableView === list else{return false}
+        let ids=(info.draggingPasteboard.pasteboardItems ?? []).compactMap{$0.string(forType:dragType).flatMap(Int64.init)}
+        return reorder(Set(ids),before:row)
+    }
+
+    func reorder(_ ids:Set<Int64>,before row:Int)->Bool {
+        let q=query,original=visible.map{$0.id}
+        guard !q.isEmpty,!ids.isEmpty,ids.isSubset(of:Set(original)),(0...original.count).contains(row) else{return false}
+        let index=original.prefix(row).filter{!ids.contains($0)}.count
+        var changed=original.filter{!ids.contains($0)}
+        changed.insert(contentsOf:original.filter{ids.contains($0)},at:index)
+        guard changed != original else{return true}
+        // Reorder just the visible category's slots within the complete search results.
+        var iterator=changed.makeIterator()
+        let slots=Set(original)
+        let order=ranked.map{slots.contains($0.id) ? iterator.next()! : $0.id}
+        do {
+            try Recorder.queue.sync {try Snippet.setOrder(q,order)}
+            reload()
+            list.selectRowIndexes(IndexSet(visible.indices.filter{ids.contains(visible[$0].id)}),byExtendingSelection:false)
+            if owner.window.isVisible {owner.refresh()}
+            return true
+        } catch {NSAlert(error:error).runModal();return false}
+    }
+
     func filter() {
-        let q=search.stringValue
-        visible=archive.records.filter { item in
-            (group==nil || item.category==group) && (q.isEmpty ||
-                [item.name,item.keyword,item.body,item.category].contains{$0.localizedCaseInsensitiveContains(q)})
-        }
-        if let sort=list.sortDescriptors.first,let key=sort.key {
+        let custom=archive.orders?[query] != nil
+        buttons["恢复默认排序"]?.isHidden = !custom
+        orderHint.stringValue=query.isEmpty ? "输入搜索词后，可拖动结果调整顺序" :
+            (custom ? "已保存此搜索词的顺序 · 拖动可调整":"拖动条目，为此搜索词保存顺序")
+        if !query.isEmpty && !list.sortDescriptors.isEmpty {list.sortDescriptors=[]}
+        visible=ranked.filter{group==nil || $0.category==group}
+        if query.isEmpty,let sort=list.sortDescriptors.first,let key=sort.key {
             visible.sort {a,b in
                 value(a,key).localizedStandardCompare(value(b,key)) == (sort.ascending ? .orderedAscending:.orderedDescending)
             }
@@ -231,7 +299,8 @@ final class SnippetManager:NSObject,NSTableViewDelegate,NSTableViewDataSource,NS
     func numberOfRows(in tableView:NSTableView)->Int {tableView===sidebar ? archive.groups.count+1:visible.count}
     func tableView(_ table:NSTableView,viewFor column:NSTableColumn?,row:Int)->NSView? {
         let left=table===sidebar
-        let text=left ? (row==0 ? "全部 Snippets":archive.groups[row-1]):value(visible[row],column?.title ?? "")
+        var text=left ? (row==0 ? "全部 Snippets":archive.groups[row-1]):value(visible[row],column?.title ?? "")
+        if !left && !query.isEmpty && column?.title=="名称" {text="≡  \(row+1)   "+text}
         let cell=NSTableCellView()
         let label=NSTextField(labelWithString:String(text.prefix(200)).components(separatedBy:.newlines).joined(separator:" "))
         label.lineBreakMode = .byTruncatingTail
@@ -365,7 +434,37 @@ func verifySnippetManager(_ shelf:Shelf) throws {
     m.search.stringValue="mail"
     m.filter()
     precondition(m.visible.count==1)
+    try Recorder.queue.sync {
+        try Snippet(name:"协和一",keyword:"a",body:"甲",extras:["mail","邮箱"],aliases:["旧名"]).save()
+        try Snippet(name:"协和二",keyword:"b",body:"乙 mail",extras:["邮箱"]).save()
+        let alias=try Snippet.matches("旧名")
+        precondition(alias.map{$0.title}==["甲"])
+    }
+    m.reload()
+    precondition(m.visible.count==3 && m.visible.last?.body=="乙 mail")
+    let last=m.visible.last!.id
+    precondition(m.tableView(m.list,pasteboardWriterForRow:2) != nil && m.reorder([last],before:0))
+    m.search.stringValue="协和"
+    m.filter()
+    precondition(m.visible.count==2 && m.reorder([last],before:2))
+    try Recorder.queue.sync {
+        let a=try Snippet.matches("MAIL"),b=try Snippet.matches("协和")
+        precondition(a.first?.title=="乙 mail" && b.first?.title=="甲")
+        let saved=try SnippetArchive.read()
+        for item in saved.records {try item.remove()}
+        _=try saved.restore()
+        let restored=try Snippet.matches("mail")
+        precondition(restored.first?.title=="乙 mail")
+    }
+    m.resetOrder()
+    precondition(m.visible.first?.body=="乙 mail")
+    m.search.stringValue="mail"
+    m.filter()
+    precondition(m.visible.first?.body=="乙 mail")
+    m.resetOrder()
+    m.search.stringValue=""
     m.finish()
+    print("Multiple keywords, aliases, query-specific moves, backup and reset OK")
     try Recorder.queue.sync {
         try History.execute("ROLLBACK TO managerTest")
         try History.execute("RELEASE managerTest")

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.13 · Build 53
+
+- 每条 Snippet 支持多个关键词及别名。管理窗口可为任意搜索词拖动排序，JSON 备份包含排序记录。
+- Add multiple keywords and aliases per snippet. Drag results to save an order for each search query. JSON backups include saved orders.
+
 ## 1.0.12 · Build 52
 
 - 从 All Snippets 底部齿轮打开独立管理窗口，支持分类管理、排序、批量移动与删除，以及 JSON 备份和恢复。

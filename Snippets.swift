@@ -5,38 +5,100 @@ struct Snippet:Codable {
     var id:Int64=0
     var name="", keyword="", category="默认", body=""
 
-    func save() throws {
-        try History.execute("INSERT OR IGNORE INTO snippetCategories VALUES(?)",[category])
-        let fields=[name,keyword,category,body]
-        if id==0 {
-            try History.execute("INSERT INTO snippets(name,keyword,category,body) VALUES(?,?,?,?)",fields)
-        } else {
-            try History.execute("UPDATE snippets SET name=?,keyword=?,category=?,body=? WHERE id=?",fields+[String(id)])
+    // Keep the first keyword in the original field for Build 52 archives.
+    var extras:[String]?
+    var aliases:[String]?
+    var keywords:[String] {([keyword]+(extras ?? [])).filter{!$0.isEmpty}}
+    var keywordLabel:String {keywords.joined(separator:" · ")}
+
+    @discardableResult func save() throws -> Int64 {
+        try SnippetArchive.write {
+            try History.execute("INSERT OR IGNORE INTO snippetCategories VALUES(?)",[category])
+            let fields=[name,keyword,category,body]
+            var row=id
+            if id==0 {
+                try History.execute("INSERT INTO snippets(name,keyword,category,body) VALUES(?,?,?,?)",fields)
+                row=sqlite3_last_insert_rowid(History.db)
+            } else {
+                try History.execute("UPDATE snippets SET name=?,keyword=?,category=?,body=? WHERE id=?",fields+[String(id)])
+            }
+            let lists=try [extras,aliases].map{String(decoding:try JSONEncoder().encode($0 ?? []),as:UTF8.self)}
+            try History.execute("INSERT OR REPLACE INTO snippetTerms VALUES(?,?,?)",[String(row)]+lists)
+            return row
         }
     }
 
     func remove() throws {
-        try History.execute("DELETE FROM snippets WHERE id=?",[String(id)])
+        try SnippetArchive.write {
+            for table in ["snippetOrder","snippetTerms","snippets"] {
+                try History.execute("DELETE FROM \(table) WHERE id=?",[String(id)])
+            }
+        }
+    }
+
+    static func orders(_ query:String?=nil) throws -> [String:[Int64]] {
+        var result=[String:[Int64]]()
+        let condition=query==nil ? "":" WHERE query=?"
+        try History.execute("SELECT query,id FROM snippetOrder"+condition+" ORDER BY position",query.map{[$0]} ?? []) {
+            result[History.str($0,0),default:[]].append(sqlite3_column_int64($0,1))
+        }
+        return result
+    }
+
+    static func setOrder(_ query:String,_ ids:[Int64]) throws {
+        guard !query.isEmpty else{return}
+        try SnippetArchive.write {
+            try History.execute("DELETE FROM snippetOrder WHERE query=?",[query.lowercased()])
+            for (index,id) in ids.enumerated() {
+                try History.execute("INSERT INTO snippetOrder VALUES(?,?,?)",[query.lowercased(),String(id),String(index)])
+            }
+        }
+    }
+
+    static func ranked(_ items:[Snippet],_ query:String,_ order:[Int64])->[Snippet] {
+        let q=query.lowercased()
+        guard !q.isEmpty else{return items}
+        var buckets=Array(repeating:[Snippet](),count:5)
+        for item in items {
+            let keys=item.keywords.map{$0.lowercased()}
+            let rank:Int
+            if keys.contains(q) {rank=0}
+            else if keys.contains(where:{$0.hasPrefix(q)}) {rank=1}
+            else if ([item.name]+(item.aliases ?? [])).contains(where:{$0.lowercased().contains(q)}) {rank=2}
+            else if item.body.lowercased().contains(q) {rank=3}
+            else if keys.contains(where:{$0.contains(q)}) || item.category.lowercased().contains(q) {rank=4}
+            else {continue}
+            buckets[rank].append(item)
+        }
+        let matches=buckets.flatMap{$0}
+        guard !order.isEmpty else{return matches}
+        let byID=Dictionary(uniqueKeysWithValues:matches.map{($0.id,$0)})
+        let saved=Set(order)
+        return order.compactMap{byID[$0]}+matches.filter{!saved.contains($0.id)}
     }
 
     static func matches(_ query:String) throws -> [Entry] {
-        let q=query.lowercased()
-        var buckets=Array(repeating:[Entry](),count:5)
-        try History.execute("SELECT id,name,keyword,category,body FROM snippets ORDER BY id DESC") { s in
-            let item=Snippet(id:sqlite3_column_int64(s,0),name:History.str(s,1),keyword:History.str(s,2),
+        var items=[Snippet](),failure:Error?
+        try History.execute("""
+            SELECT s.id,s.name,s.keyword,s.category,s.body,t.extras,t.aliases
+            FROM snippets s LEFT JOIN snippetTerms t ON t.id=s.id ORDER BY s.id DESC
+            """) { s in
+            var item=Snippet(id:sqlite3_column_int64(s,0),name:History.str(s,1),keyword:History.str(s,2),
                              category:History.str(s,3),body:History.str(s,4))
-            let key=item.keyword.lowercased()
-            let rank:Int
-            if q.isEmpty || key==q {rank=0}
-            else if key.hasPrefix(q) {rank=1}
-            else if item.name.lowercased().contains(q) {rank=2}
-            else if item.body.lowercased().contains(q) {rank=3}
-            else if key.contains(q) || item.category.lowercased().contains(q) {rank=4}
-            else {return}
-            buckets[rank].append(Entry(snippet:item,id:-item.id,kind:0,title:item.body,
-                                       source:item.category,hash:"snippet-\(item.id)"))
+            if sqlite3_column_type(s,5) != SQLITE_NULL {
+                do {
+                    item.extras=try JSONDecoder().decode([String].self,from:Data(History.str(s,5).utf8))
+                    item.aliases=try JSONDecoder().decode([String].self,from:Data(History.str(s,6).utf8))
+                } catch {failure=error}
+            }
+            items.append(item)
         }
-        return buckets.flatMap{$0}
+        if let failure {throw failure}
+        let q=query.lowercased()
+        let order=q.isEmpty ? [] : try orders(q)[q] ?? []
+        return ranked(items,q,order).map {item in
+            Entry(snippet:item,id:-item.id,kind:0,title:item.body,source:item.category,hash:"snippet-\(item.id)")
+        }
     }
 }
 
@@ -121,8 +183,17 @@ extension Shelf {
         window.closeLook()
         let alert=NSAlert()
         alert.messageText=item.id==0 ? "添加 Snippet":"编辑 Snippet"
-        let form=NSView(frame:NSMakeRect(0,0,450,327))
-        let name=NSTextField(string:item.name), keyword=NSTextField(string:item.keyword)
+        let form=NSView(frame:NSMakeRect(0,0,450,405))
+        let name=NSTextField(string:item.name)
+        let keyword=NSTokenField(),alias=NSTokenField()
+        for field in [keyword,alias] {
+            field.tokenizingCharacterSet=CharacterSet(charactersIn:",，\n\r")
+            field.tokenStyle = .rounded
+            field.completionDelay=0
+        }
+        keyword.objectValue=item.keywords
+        alias.objectValue=item.aliases ?? []
+        alias.placeholderString="其他可搜索的名称（可选）"
         let group=NSComboBox()
         group.stringValue=item.category
         var groups=["默认"]
@@ -133,16 +204,18 @@ extension Shelf {
         } catch {NSAlert(error:error).runModal();return}
         group.addItems(withObjectValues:groups)
         name.placeholderString="例如：工作邮箱"
-        keyword.placeholderString="仅用于搜索（可选）"
-        for (i,pair) in [("名称",name),("关键词",keyword),("分类",group)].enumerated() {
-            let y=CGFloat(298-i*34)
+        keyword.placeholderString="回车或逗号添加关键词"
+        for (i,pair) in [("名称",name),("关键词",keyword),("别名",alias),("分类",group)].enumerated() {
+            let y=CGFloat([376,298,264,230][i])
             let label=NSTextField(labelWithString:pair.0)
             label.frame=NSMakeRect(0,y+3,56,18)
-            pair.1.frame=NSMakeRect(58,y,390,24)
+            pair.1.frame=NSMakeRect(58,y,390,i==1 ? 68:24)
             pair.1.setAccessibilityLabel(pair.0)
             form.addSubview(label)
             form.addSubview(pair.1)
         }
+        keyword.cell?.wraps=true
+        keyword.cell?.isScrollable=false
         let label=NSTextField(labelWithString:"内容")
         label.frame=NSMakeRect(0,201,200,20)
         form.addSubview(label)
@@ -170,16 +243,24 @@ extension Shelf {
         alert.window.initialFirstResponder=name
         defer {if window.isVisible {window.makeFirstResponder(search)}}
         while alert.runModal() == .alertFirstButtonReturn {
-            let fields=[name,keyword,group].map{$0.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)}
+            alert.window.makeFirstResponder(nil)
+            func tokens(_ field:NSTokenField)->[String] {
+                var seen=Set<String>()
+                return ((field.objectValue as? [String]) ?? []).map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}
+                    .filter{!$0.isEmpty && seen.insert($0).inserted}
+            }
+            let keys=tokens(keyword)
+            let fields=[name,group].map{$0.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)}
             guard !fields[0].isEmpty,!body.string.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {
                 warning.stringValue="请填写名称和内容"
                 alert.window.initialFirstResponder=fields[0].isEmpty ? name:body
                 continue
             }
-            let value=Snippet(id:item.id,name:fields[0],keyword:fields[1],
-                              category:fields[2].isEmpty ? "默认":fields[2],body:body.string)
+            let value=Snippet(id:item.id,name:fields[0],keyword:keys.first ?? "",
+                              category:fields[1].isEmpty ? "默认":fields[1],body:body.string,
+                              extras:Array(keys.dropFirst()),aliases:tokens(alias))
             do {
-                try Recorder.queue.sync {try value.save()}
+                _=try Recorder.queue.sync {try value.save()}
                 if fromManager {manager?.didSave(value);if window.isVisible {refresh()};return}
                 if manager?.window.isVisible==true {manager?.reload()}
                 if item.id==0 {search.stringValue=""}

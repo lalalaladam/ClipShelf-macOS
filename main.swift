@@ -721,7 +721,7 @@ class Shelf:NSObject,NSTableViewDataSource,NSTableViewDelegate,NSTextFieldDelega
         label.lineBreakMode = r.paths.isEmpty ? .byTruncatingTail:.byTruncatingMiddle
         label.font = .systemFont(ofSize:15)
         label.frame=NSMakeRect(labelX,4,360-labelX,20)
-        if let key=r.snippet?.keyword,!key.isEmpty {
+        if let key=r.snippet?.keywordLabel,!key.isEmpty {
             let hint=NSTextField(labelWithString:key)
             hint.textColor = .secondaryLabelColor
             hint.font = .systemFont(ofSize:12)
@@ -962,7 +962,7 @@ if test {
             let controls=views(modal.contentView!)
             let fields=controls.compactMap{$0 as? NSTextField}.filter{$0.isEditable && !($0 is NSComboBox)}
             fields.first{$0.placeholderString=="例如：工作邮箱"}!.stringValue="演示"
-            fields.first{$0.placeholderString=="仅用于搜索（可选）"}!.stringValue="demo51"
+            fields.first{$0.placeholderString=="回车或逗号添加关键词"}!.objectValue=["demo51","demo 53"]
             controls.compactMap{$0 as? NSTextView}.first{!$0.isFieldEditor}!.string="第一行\n第二行"
             controls.compactMap{$0 as? NSButton}.first{$0.title=="保存"}!.performClick(nil)
         }
@@ -970,6 +970,7 @@ if test {
         shelf.addSnippet.performClick(nil);settle()
         precondition(shelf.selected.first?.snippet?.name=="演示" && !shelf.editSnippet.isHidden)
         let demo=shelf.selected.first!.snippet!
+        precondition(demo.keywords==["demo51","demo 53"])
         shelf.snippetLink.performClick(nil);settle()
         shelf.search.stringValue="demo51";shelf.refresh();settle()
         precondition(shelf.snippetLink.isHidden && shelf.detail.string=="第一行\n第二行")
